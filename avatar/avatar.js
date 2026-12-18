@@ -2,75 +2,82 @@
 // the idle animation only moves layers, so swapping a layer's colors or rows
 // (helmet, jacket, board...) animates for free.
 (function (root) {
-  const W = 32, H = 40;
+  const W = 32, H = 41;
 
-  // Sweetie 16 palette by GrafxKid (free to use).
+  // Sweetie 16 palette by GrafxKid (free to use), plus darker/lighter ramps
+  // so every material has a lit left side and a shaded right side.
   const PALETTE = {
-    K: '#1a1c2c', // outline
-    H: '#b13e53', h: '#ef7d57', // helmet, highlight
-    G: '#333c57', L: '#41a6f6', l: '#73eff7', // goggle frame, lens, shine
-    S: '#f4b494', s: '#c97c5d', // skin, shade/stubble
-    J: '#3b5dc9', j: '#29366f', Z: '#94b0c2', T: '#38b764', // jacket, shade, zipper, stripe
-    M: '#b13e53', // mittens
-    P: '#566c86', p: '#333c57', // pants
+    K: '#140c1c', // outline
+    X: 'rgba(0,0,0,0.4)', // ground shadow
+    H: '#b13e53', h: '#ef7d57', d: '#73172d', // helmet
+    G: '#333c57', L: '#41a6f6', l: '#73eff7', N: '#29366f', // goggles
+    S: '#f4b494', s: '#c97c5d', c: '#a05b47', // skin, shade, stubble
+    J: '#3b5dc9', i: '#5b7fe0', j: '#29366f', Z: '#94b0c2', T: '#38b764', t: '#257179', // jacket
+    M: '#b13e53', m: '#73172d', // mittens
+    P: '#566c86', Q: '#7a90aa', p: '#333c57', // pants
     B: '#5d275d', b: '#29366f', // boots
-    W: '#ffcd75', w: '#a7f070', D: '#333c57', // board, stripe, bindings
+    W: '#ffcd75', v: '#fff2c2', y: '#d9a04e', w: '#a7f070', D: '#333c57', // board
   };
 
   const boardRows = [];
   for (let r = 0; r < 34; r++) {
     if (r === 0 || r === 33) boardRows.push('.KKKK.');
-    else if (r === 6 || r === 27) boardRows.push('KwwwwK');
+    else if (r === 6 || r === 27) boardRows.push('KwwwyK');
     else if (r === 11 || r === 13 || r === 20 || r === 22) boardRows.push('KDDDDK');
-    else if (r === 12 || r === 21) boardRows.push('KDWWDK');
-    else boardRows.push('KWWWWK');
+    else if (r === 12 || r === 21) boardRows.push('KDvWDK');
+    else boardRows.push(r === 1 ? 'KvvWyK' : 'KvWWyK');
   }
 
-  const torso = 'KJJjJJJJJZJJJJjJJK';
+  const torso = 'KiJjiJJJJZJJJjjjjK';
   const LAYERS = {
+    shadow: { x: 5, y: 38, rows: [
+      '..XXXXXXXXXXXXXXXXXXXX..',
+      'XXXXXXXXXXXXXXXXXXXXXXXX',
+      '..XXXXXXXXXXXXXXXXXXXX..',
+    ] },
     board: { x: 24, y: 6, rows: boardRows },
     body: { x: 7, y: 12, rows: [
       '..KKKKKKKKKKKKKK..',
-      '.KJJJJJJJZJJJJJJK.',
+      '.KiiiiiiiZiiiJJjK.',
       torso, torso, torso,
-      'KJJjTTTTTZTTTTjJJK',
+      'KiJjTTTTTZTTTtjjjK',
       torso, torso, torso, torso, torso, torso,
-      'KMMjJJJJJZJJJJjMMM',
-      'KMMjjjjjjjjjjjjMMM',
-      '.KKKPPPPPPPPPPKKK.',
-      '...KPPPPPPPPPPK...',
-      '...KPPPPPPPPPPK...',
-      '...KPPPPKKPPPPK...',
-      '...KPPPpKKPPPpK...',
-      '...KPPPpKKPPPpK...',
-      '...KPPPpKKPPPpK...',
-      '...KPPPpKKPPPpK...',
-      '...KPPPpKKPPPpK...',
-      '...KPPPpKKPPPpK...',
-      '...KBBBBKKBBBBK...',
-      '..KBBBBBKKBBBBBK..',
+      'KMmjJJJJJZJJJjjmMM',
+      'KMmjjjjjjjjjjjjmmM',
+      '.KKKQPPPPPPPPpKKK.',
+      '...KQPPPPPPPPpK...',
+      '...KQPPPPPPPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KQPPpKKQPPpK...',
+      '...KBBBbKKBBBbK...',
+      '..KBBBBbKKBBBBbK..',
       '..KbbbbbKKbbbbbK..',
       '..KKKKKKKKKKKKKK..',
     ] },
     head: { x: 10, y: 0, rows: [
       '...KKKKKK...',
-      '..KHHHHhhK..',
-      '.KHHHHHHhhK.',
-      '.KHHHHHHHHK.',
-      'KHGGGGGGGGHK',
-      'KGLLLLLLLlGK',
-      'KGLlLLLLLLGK',
-      'KHGGGGGGGGHK',
-      '.KSSSSSSSSK.',
-      '.KSSSSSSSSK.',
-      '.KSSSKKSSSK.',
-      '..KsSSSSsK..',
+      '..KhhHHHdK..',
+      '.KhHHHHHHdK.',
+      '.KHHHHHHddK.',
+      'KdGGGGGGGGdK',
+      'KGlLLLLLLNGK',
+      'KGLlLLLLNNGK',
+      'KdGGGGGGGGdK',
+      '.KSSSSSSSsK.',
+      '.KSSSSSSSsK.',
+      '.KSSSKKSSsK.',
+      '..KccSSccK..',
       '...KKKKKK...',
     ] },
   };
 
   // Draw order back to front. The head is last so the nod overlaps the collar.
-  const ORDER = ['board', 'body', 'head'];
+  const ORDER = ['shadow', 'board', 'body', 'head'];
 
   // Idle: head nods down 2px and back, one offset per frame.
   const IDLE = { fps: 6, frames: [{ head: 0 }, { head: 1 }, { head: 2 }, { head: 1 }] };
