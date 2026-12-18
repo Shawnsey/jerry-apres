@@ -60,6 +60,32 @@ Why each:
   (who sees whom, badges only awarded by the server). Keeping them there means
   there is no API server to write or run.
 
+## The whole app looks 16-bit
+
+The goal is that every screen looks 16-bit, with more detail than the classic
+consoles allowed. That doesn't change the languages. It's done with art and
+CSS on top of the same stack:
+
+- **Pixel UI chrome in CSS.** Buttons, panels and dialogs are drawn as small
+  pixel-art PNG frames stretched with CSS `border-image` (9-slice), so they keep
+  crisp corners at any size. `image-rendering: pixelated` everywhere.
+- **Pixel font.** A free bitmap-style web font (e.g. from Google Fonts or a
+  CC0 pixel font) for all text, sized in whole multiples so it stays sharp.
+- **Integer scaling.** Art is drawn on a small pixel grid and scaled by whole
+  numbers (2x, 3x, 4x) to fit the phone, so no pixel is ever blurry or uneven.
+- **"More detail" = bigger sprites and a bigger palette,** not a different
+  engine. Classic 16-bit used ~16x32 characters and 16 colours per sprite; we
+  can use 32x40 (PR #1) or larger, more colours per sprite, extra shading ramps,
+  dithering and a few animation frames. All of that is just bigger pixel maps
+  or PNG sprite sheets drawn on the same canvas.
+- **Real text stays real text.** Forms, names and chat are HTML styled to look
+  pixelated, not painted on a canvas, so the phone keyboard, autofill (for sign-in
+  codes), copy/paste and screen readers keep working.
+
+Considered and rejected: drawing the entire app inside one canvas like a game.
+It looks the most "console", but text input, scrolling, accessibility and
+sign-in autofill would all have to be rebuilt by hand.
+
 ## Options considered
 
 ### App language
