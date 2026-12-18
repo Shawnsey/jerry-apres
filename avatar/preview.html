@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Idle avatar preview</title>
+<meta name="viewport" content="width=device-width">
+<meta name="claude:search" content="A 16-bit pixel-art snowboarder avatar playing its idle animation. The rider wears a red helmet and blue goggles and holds a yellow snowboard at his side while nodding his head. Retro game sprite with bold outlines and shading, shown on a dark checkered floor.">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1e1a2b repeating-conic-gradient(#262136 0 25%, #1e1a2b 0 50%) 0 0 / 64px 64px; font: 14px monospace; color: #c9c3d9; }
+  canvas { image-rendering: pixelated; }
+  figure { margin: 0; text-align: center; }
+</style>
+</head>
+<body>
+<figure>
+  <canvas id="avatar" role="img" aria-label="Pixel-art snowboarder in a red helmet and goggles, holding a board, nodding"></canvas>
+  <figcaption>Idle: 2px head nod, 4 frames at 6 fps</figcaption>
+</figure>
+<script src="avatar.js"></script>
+<script>
+  const SCALE = 8;
+  const canvas = document.getElementById('avatar');
+  canvas.width = Avatar.W * SCALE;
+  canvas.height = Avatar.H * SCALE;
+  const ctx = canvas.getContext('2d');
+  let frame = 0;
+  setInterval(() => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    Avatar.drawAvatar(ctx, frame++, SCALE);
+  }, 1000 / Avatar.IDLE.fps);
+</script>
+</body>
+</html>
