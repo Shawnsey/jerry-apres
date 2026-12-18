@@ -31,7 +31,7 @@ Forces at play:
 
 | Layer | Choice | Language |
 |---|---|---|
-| App screens | [Svelte](https://svelte.dev) 5, single-page app | TypeScript |
+| App screens | [Svelte](https://svelte.dev) 5 with SvelteKit, built as a static single-page app (`adapter-static`) | TypeScript |
 | Build and dev server | [Vite](https://vite.dev) | config in TypeScript |
 | Pixel art (avatar, badges, map) | Plain `<canvas>` 2D, code from PR #1 | TypeScript |
 | Installable app / offline shell | `vite-plugin-pwa` (web manifest + service worker) | |
@@ -53,6 +53,14 @@ Why each:
 - **Svelte** compiles away, so the download stays small, and its components are
   close to plain HTML/CSS, which suits a hand-styled 16-bit look. It handles the
   boring parts (forms, lists, screen changes) that would be tedious in plain JS.
+- **SvelteKit for the screens.** Each screen is a folder: `src/routes/avatar`,
+  `src/routes/badges`, `src/routes/friends`, and so on, with the back button and
+  shareable links working for free. A shared layout holds the bottom tab bar and
+  the "new badge!" pop-up, so it shows on every screen. Built with
+  `adapter-static`, it is still just static files, no server.
+- **New-badge pop-up.** The layout listens to Supabase Realtime for new rows in
+  `user_badges` and plays the pop-up wherever the user is. When the app is
+  closed, a web push notification does the job (home-screen app on iOS).
 - **Canvas, not a game engine.** The pixel art is drawn from small layered pixel
   maps (see PR #1). Canvas plus `image-rendering: pixelated` gives crisp 16-bit
   pixels at any screen size for zero extra code.
@@ -143,8 +151,9 @@ sign-in autofill would all have to be rebuilt by hand.
 **Repo layout (once scaffolding starts)**
 
 ```
-src/            Svelte screens and TypeScript
-src/pixel/      canvas code: avatar, badges, map (PR #1 moves here)
+src/routes/     one folder per screen: avatar, badges, friends, map, settings
+src/lib/        shared components (pixel buttons, badge pop-up) and Supabase client
+src/lib/pixel/  canvas code: avatar, badges, map (PR #1 moves here)
 supabase/       migrations (SQL), seed data, edge functions
 tests/          Playwright flows
 ```
@@ -152,8 +161,8 @@ tests/          Playwright flows
 ## Action items
 
 1. [ ] Confirm this stack (and ADR-0001).
-2. [ ] Scaffold: `npm create vite@latest` (Svelte + TypeScript), add
+2. [ ] Scaffold: `npx sv create` (SvelteKit + TypeScript), `adapter-static`, add
        `vite-plugin-pwa`, `@supabase/supabase-js`, Vitest.
-3. [ ] Move the avatar from PR #1 into `src/pixel/` as TypeScript and keep its
+3. [ ] Move the avatar from PR #1 into `src/lib/pixel/` as TypeScript and keep its
        test.
 4. [ ] `supabase init`, first migration with the ADR-0001 tables, generate types.
