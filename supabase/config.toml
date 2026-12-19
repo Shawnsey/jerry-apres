@@ -39,7 +39,8 @@ email_sent = 30
 
 [auth.email]
 enabled = true
-enable_confirmations = false
+# Never turn this off: a password signup would then own an email it never proved.
+enable_confirmations = true
 otp_length = 6
 otp_expiry = 3600
 
