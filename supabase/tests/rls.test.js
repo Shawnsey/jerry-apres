@@ -49,6 +49,16 @@ afterAll(async () => {
   await Promise.all([owner, friend, stranger].filter(Boolean).map((u) => admin.auth.admin.deleteUser(u.id)));
 });
 
+describe('sign-in', () => {
+  test('a password signup gets no session for an email it has not proven', async () => {
+    const email = `claim-${Date.now()}@test.local`;
+    const { data, error } = await anon.auth.signUp({ email, password: 'local-test-only-password' });
+    expect(error).toBeNull();
+    expect(data.session).toBeNull();
+    await admin.auth.admin.deleteUser(data.user.id);
+  });
+});
+
 describe('friendships', () => {
   test('only the two sides see a request', async () => {
     expect(await rows(owner.db.from('friendships').select())).toHaveLength(1);
