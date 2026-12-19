@@ -1,168 +1,169 @@
-# ADR-0002: Languages and tech stack
+# ADR-0002: Languages and tech stack (native mobile app)
 
 **Status:** Proposed
-**Date:** 2026-12-18
+**Date:** 2026-12-19
 **Deciders:** shawnsey
 
 ## Context
 
-ADR-0001 (PR #2) picks Supabase for login, data and live updates, and a web app
-/ installable PWA first. The avatar code (PR #1) is plain JavaScript drawing on
-a `<canvas>`, with no build step. Now we pick the languages and tools for the
-rest of the app.
+Jerry Après is a **native mobile app** for iPhone and Android, not a website.
+ADR-0001 picks Supabase for login, data and live updates. The avatar code
+(`avatar/avatar.js`) is plain JavaScript pixel maps drawn on a canvas.
 
-Forces at play:
+What the app needs from the phone:
 
-- **One developer.** As few languages and tools as possible. Every tool is one
-  more thing to learn and upgrade.
-- **Mostly screens, some pixels.** Login, profile, friends, badges and settings
-  are ordinary app screens. The avatar, badges and mountain map are pixel art
-  on a canvas. The app is not a real-time game, so it doesn't need a game engine.
-- **Phones on a chairlift.** Small download, fast start on bad signal, works
-  from the home screen, big tap targets for gloves.
-- **Test locally, no Apple account.** Everything must run on a laptop and on an
-  iPhone over Wi-Fi without paid accounts.
-- **Native later, maybe.** If we ship to the App Store one day, we should not
-  have to rewrite the app.
+- **Background location.** Friends can see where you are while you choose to
+  share, even with your phone in your pocket and the screen off.
+- **Geofences.** The phone tells the app when you enter or leave a place (a
+  resort, a lift, a lodge), even when the app is closed. This drives check-ins
+  and badges.
+- **Push notifications.** "You earned a badge!", "Sam started sharing".
+- **Screens:** avatar, badges, friends, map, settings, plus a "new badge!"
+  pop-up over any screen.
+- **Everything looks 16-bit, with more detail** than the old consoles.
+
+Other forces:
+
+- **One developer.** As few languages and tools as possible.
+- **Test without the $99/yr Apple account** for as long as possible.
 
 ## Decision
 
 **One language for the app: TypeScript.** SQL for the database.
 
+Build with **React Native using [Expo](https://expo.dev)**.
+
 | Layer | Choice | Language |
 |---|---|---|
-| App screens | [Svelte](https://svelte.dev) 5 with SvelteKit, built as a static single-page app (`adapter-static`) | TypeScript |
-| Build and dev server | [Vite](https://vite.dev) | config in TypeScript |
-| Pixel art (avatar, badges, map) | Plain `<canvas>` 2D, code from PR #1 | TypeScript |
-| Installable app / offline shell | `vite-plugin-pwa` (web manifest + service worker) | |
-| Backend data, rules, badge awards | Supabase Postgres: tables, Row Level Security, triggers, functions | SQL (PL/pgSQL) |
+| App framework | React Native + Expo (development builds, not Expo Go) | TypeScript |
+| Screens and navigation | Expo Router: one file per screen | TypeScript |
+| Pixel art (avatar, badges, map) | `@shopify/react-native-skia` canvas, nearest-neighbour scaling | TypeScript |
+| Background location | `expo-location` + `expo-task-manager` | TypeScript |
+| Geofences | `expo-location` geofencing | TypeScript |
+| Push notifications | `expo-notifications` | TypeScript |
+| Backend data, rules, badge awards | Supabase Postgres: tables, Row Level Security, triggers, functions | SQL |
 | Talking to the backend | `@supabase/supabase-js` | TypeScript |
-| Rare server code (push notifications, calling other APIs) | Supabase Edge Functions, only when needed | TypeScript (Deno) |
-| Local backend | Supabase CLI (`supabase start`, runs in Docker) | |
-| Tests | Vitest (logic), Playwright (a few end-to-end flows) | TypeScript |
-| Hosting | Any free static host (Cloudflare Pages, Netlify, Vercel) | |
-| Native app later | [Capacitor](https://capacitorjs.com) wraps the same web build | |
+| Rare server code (sending pushes) | Supabase Edge Functions | TypeScript |
+| Local backend | Supabase CLI (`supabase start`, needs Docker) | |
+| Tests | Jest (logic), Maestro (a few on-phone flows), later | TypeScript / YAML |
+| Store builds (later) | EAS Build and Submit, or Xcode / Android Studio | |
 
 Why each:
 
-- **TypeScript** is JavaScript with types. It's what Supabase, Vite, Svelte and
-  Capacitor all document first, and `supabase gen types` turns our database
-  tables into TypeScript types, so a renamed column becomes a compile error
-  instead of a bug on the mountain. The PR #1 avatar code moves over by renaming
-  the file and adding a few types.
-- **Svelte** compiles away, so the download stays small, and its components are
-  close to plain HTML/CSS, which suits a hand-styled 16-bit look. It handles the
-  boring parts (forms, lists, screen changes) that would be tedious in plain JS.
-- **SvelteKit for the screens.** Each screen is a folder: `src/routes/avatar`,
-  `src/routes/badges`, `src/routes/friends`, and so on, with the back button and
-  shareable links working for free. A shared layout holds the bottom tab bar and
-  the "new badge!" pop-up, so it shows on every screen. Built with
-  `adapter-static`, it is still just static files, no server.
-- **New-badge pop-up.** The layout listens to Supabase Realtime for new rows in
-  `user_badges` and plays the pop-up wherever the user is. When the app is
-  closed, a web push notification does the job (home-screen app on iOS).
-- **Canvas, not a game engine.** The pixel art is drawn from small layered pixel
-  maps (see PR #1). Canvas plus `image-rendering: pixelated` gives crisp 16-bit
-  pixels at any screen size for zero extra code.
-- **SQL in the database** is where ADR-0001 already puts the important rules
-  (who sees whom, badges only awarded by the server). Keeping them there means
-  there is no API server to write or run.
+- **React Native + Expo** gives real iPhone and Android apps from one
+  TypeScript codebase. Expo's own packages cover background location,
+  geofences and push, so we don't write Swift or Kotlin. Supabase has a guide
+  and SDK for it.
+- **Expo Router** gives each screen its own file (`app/avatar.tsx`,
+  `app/badges.tsx`, `app/friends.tsx`...). A shared root layout holds the tab
+  bar and the "new badge!" pop-up, so it shows on every screen.
+- **Skia** draws the pixel art. Drawing with nearest-neighbour sampling keeps
+  every pixel crisp when scaled up to the phone's screen. The existing avatar
+  pixel maps move over almost as they are.
+- **SQL in the database** is where ADR-0001 keeps the rules that matter (who
+  sees whom, badges only awarded by the server), so there's no API server to
+  write or run.
 
 ## The whole app looks 16-bit
 
-The goal is that every screen looks 16-bit, with more detail than the classic
-consoles allowed. That doesn't change the languages. It's done with art and
-CSS on top of the same stack:
+This doesn't change the language; it's art and styling:
 
-- **Pixel UI chrome in CSS.** Buttons, panels and dialogs are drawn as small
-  pixel-art PNG frames stretched with CSS `border-image` (9-slice), so they keep
-  crisp corners at any size. `image-rendering: pixelated` everywhere.
-- **Pixel font.** A free bitmap-style web font (e.g. from Google Fonts or a
-  CC0 pixel font) for all text, sized in whole multiples so it stays sharp.
+- **Pixel UI pieces.** Buttons, panels and dialogs use small pixel-art frames
+  (9-slice images) so corners stay crisp at any size.
+- **Pixel font** bundled with the app (`expo-font`), sized in whole multiples.
 - **Integer scaling.** Art is drawn on a small pixel grid and scaled by whole
-  numbers (2x, 3x, 4x) to fit the phone, so no pixel is ever blurry or uneven.
-- **"More detail" = bigger sprites and a bigger palette,** not a different
-  engine. Classic 16-bit used ~16x32 characters and 16 colours per sprite; we
-  can use 32x40 (PR #1) or larger, more colours per sprite, extra shading ramps,
-  dithering and a few animation frames. All of that is just bigger pixel maps
-  or PNG sprite sheets drawn on the same canvas.
-- **Real text stays real text.** Forms, names and chat are HTML styled to look
-  pixelated, not painted on a canvas, so the phone keyboard, autofill (for sign-in
-  codes), copy/paste and screen readers keep working.
+  numbers (2x, 3x, 4x) so no pixel is blurry or uneven.
+- **"More detail" means bigger sprites and more colours,** not a different
+  engine: 32x40 or larger characters, extra shading, dithering, more animation
+  frames.
+- **Real text stays real text.** Text boxes are normal phone inputs, styled to
+  look pixelated, so the keyboard, sign-in code autofill and accessibility work.
 
-Considered and rejected: drawing the entire app inside one canvas like a game.
-It looks the most "console", but text input, scrolling, accessibility and
-sign-in autofill would all have to be rebuilt by hand.
+## Location, geofences and badges
+
+- **Live sharing** starts a background location task only while the user is
+  sharing, and stops it when sharing ends or expires (ADR-0001 rules: friends
+  only, latest point only, deleted on expiry).
+- **Geofences** cover the user's current resort and its key spots. The phone
+  OS limits how many an app can watch at once (about 20 on iPhone), so we
+  swap in the nearest ones as the user moves.
+- **Badges stay server-awarded.** A geofence event only *reports* a check-in;
+  the database checks the point is really inside the place and the timing
+  makes sense, then awards the badge. A spoofed GPS can still fool this, which
+  is acceptable for a fun app.
+- **Permissions** ask for "While using" first, and "Always" only when someone
+  turns on sharing or auto check-ins, with a plain reason. Apple and Google
+  review apps that use background location, so the reason has to be clear in
+  the app and the store listing.
+
+## Testing without the Apple account
+
+- **Android phone:** free. Build and install directly.
+- **iPhone, with a Mac:** free. `npx expo run:ios --device` builds a
+  development build with a free Apple ID. Expo's docs say building locally is
+  the only way to put one on an iPhone without the paid account. Free builds
+  expire after about a week and need re-installing.
+- **iPhone, without a Mac:** needs the $99/yr account (cloud builds with EAS).
+- **Expo Go** (the quick-preview app) is fine for screens and pixel art, but it
+  can't run background location or geofences on iPhone, so we use development
+  builds for those.
+- **Supabase** runs on the laptop with `supabase start`; the phone reaches it
+  over Wi-Fi.
 
 ## Options considered
 
-### App language
+### App framework
 
 | Option | For | Against |
 |---|---|---|
-| **TypeScript** (chosen) | One language front to back; types generated from the database; best docs for every tool here | A build step (Vite makes it near-instant) |
-| Plain JavaScript | No build step; what PR #1 uses | No help catching mistakes as the app grows; no generated database types |
-| Dart (Flutter) | One codebase for iOS, Android, web | Web builds are large and slow to start on bad signal; second language for Edge Functions; native needs the Apple account sooner |
-| Swift + Kotlin (native) | Best feel on each phone | Two apps to build; needs the Apple account from day one; can't share a link to try it |
-
-### Screens framework
-
-| Option | For | Against |
-|---|---|---|
-| **Svelte** (chosen) | Smallest download; least code; close to HTML | Smaller ecosystem than React |
-| React | Biggest ecosystem; most examples | Larger download; more boilerplate |
-| No framework | Nothing to learn | Hand-writing screen updates and routing; gets messy past a few screens |
+| **React Native + Expo** (chosen) | One TypeScript codebase for both phones; background location, geofences and push built in; huge ecosystem; same language as Edge Functions | Background location needs development builds; React is a bit more code than Svelte |
+| Flutter (Dart) | One codebase; smooth graphics; Flame engine for pixel games | A second language (Dart) next to TypeScript Edge Functions; the most capable background location plugin is paid |
+| Swift (iPhone) + Kotlin (Android) | Best access to the phone; best battery control | Two whole apps to build and keep in step |
+| Capacitor (wrap a Svelte web app) | Reuses web skills | Background location and geofences rely on community or paid plugins; feels less native |
 
 ### Pixel art
 
 | Option | For | Against |
 |---|---|---|
-| **Canvas 2D** (chosen) | Already works in PR #1; no dependency | We write our own simple animation loop (already done for the avatar) |
-| Phaser (game engine) | Sprites, tweens, physics built in | ~1 MB of engine for an app that isn't a game; fights with normal app screens |
-| Pixi.js | Fast sprite rendering | Not needed at our sprite counts |
-
-### Native apps later
-
-| Option | For | Against |
-|---|---|---|
-| **Capacitor** (chosen, later) | Wraps the same web build; adds native GPS, push and the App Store | Needs the $99/yr Apple account when we get there |
-| React Native / Flutter | Truly native UI | A rewrite |
+| **React Native Skia** (chosen) | Fast canvas drawing; crisp pixel scaling; works with normal screens | One more native library |
+| A game engine (Flame, Phaser in a web view) | Sprites, tweens built in | It's an app with game-like art, not a game; fights with normal screens |
+| Plain images | Nothing to add | Hard to recolour avatar outfits and animate layers |
 
 ## Consequences
 
 **Easier**
 
-- One language to learn. Claude, the docs and the tools all speak it.
-- No server to run. The app is static files; the backend is Supabase.
-- Local testing is free: `npm run dev` for the app, `supabase start` for the
-  backend, open the laptop's address on the iPhone over Wi-Fi.
-- App Store later without a rewrite.
+- One language for the app and server code.
+- Real background location, geofences and push on both phones.
+- No API server to run.
 
 **Harder / watch out**
 
-- Live location in the browser needs **https** and the tab open. Testing on a
-  phone needs a tunnel or the free hosted Supabase plan plus a free static host.
-  Background location (screen off, app closed) only works once wrapped in
-  Capacitor.
-- iOS web push only works for an app added to the home screen. Fine for a beta;
-  Capacitor fixes it later.
-- `supabase start` needs Docker on the laptop.
+- **Sign in with Apple becomes required at launch.** Apple asks apps that
+  offer Google sign-in to also offer Sign in with Apple, so the $99/yr account
+  is needed before the App Store, not optional. Not needed for testing.
+- Background location drains battery. Only run it while sharing, and use
+  geofences (which are cheap) for check-ins.
+- iPhone testing without a Mac needs the paid account.
+- Device-only settings move from `localStorage` (ADR-0001) to on-device
+  storage (`AsyncStorage`); the login session goes in the phone's secure
+  storage.
 
 **Repo layout (once scaffolding starts)**
 
 ```
-src/routes/     one folder per screen: avatar, badges, friends, map, settings
-src/lib/        shared components (pixel buttons, badge pop-up) and Supabase client
-src/lib/pixel/  canvas code: avatar, badges, map (PR #1 moves here)
+app/            Expo Router screens: avatar, badges, friends, map, settings
+src/pixel/      Skia drawing: avatar (from avatar/avatar.js), badges, map
+src/lib/        Supabase client, location and geofence tasks
 supabase/       migrations (SQL), seed data, edge functions
-tests/          Playwright flows
 ```
 
 ## Action items
 
-1. [ ] Confirm this stack (and ADR-0001).
-2. [ ] Scaffold: `npx sv create` (SvelteKit + TypeScript), `adapter-static`, add
-       `vite-plugin-pwa`, `@supabase/supabase-js`, Vitest.
-3. [ ] Move the avatar from PR #1 into `src/lib/pixel/` as TypeScript and keep its
-       test.
-4. [ ] `supabase init`, first migration with the ADR-0001 tables, generate types.
+1. [ ] Confirm this stack.
+2. [ ] Scaffold with `npx create-expo-app` (TypeScript, Expo Router).
+3. [ ] Move the avatar pixel maps into `src/pixel/` and draw them with Skia;
+       keep the row-width test.
+4. [ ] `supabase init`, first migration with the ADR-0001 tables.
+5. [ ] First development build on a phone (Android, or iPhone via a Mac).
+6. [ ] Spike: one geofence + check-in badge end to end.

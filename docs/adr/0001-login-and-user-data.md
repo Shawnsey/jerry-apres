@@ -32,7 +32,8 @@ Forces at play:
 
 Assumptions (change these and the decision may change):
 
-- Web app / installable PWA first, native apps later if ever.
+- ~~Web app / installable PWA first, native apps later if ever.~~ Changed:
+  it's a native mobile app (see ADR-0002). The data model and rules still hold.
 - "Track each other" means friends see each other's check-ins and, only while
   someone chooses to share, their live spot on the mountain.
 - Users are 13+ at launch (see Consequences).
