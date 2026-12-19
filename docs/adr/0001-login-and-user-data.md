@@ -1,6 +1,6 @@
 # ADR-0001: Login, user info and preferences
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-18
 **Deciders:** shawnsey
 
@@ -55,7 +55,8 @@ Realtime) as the whole backend. No custom API server for now.
 - **Live location:** opt-in, friends-only, time-boxed sessions. Only the latest
   position is kept; it is deleted when sharing stops or expires.
 - **Device-only settings** (sound, music volume, reduced motion) stay in
-  `localStorage`. They don't need to follow the user across devices.
+  on-device storage (`localStorage` on web, `AsyncStorage` in the mobile app).
+  They don't need to follow the user across devices.
 
 ## Options considered
 
