@@ -161,9 +161,9 @@ supabase/       migrations (SQL), seed data, edge functions
 ## Action items
 
 1. [x] Confirm this stack.
-2. [ ] Scaffold with `npx create-expo-app` (TypeScript, Expo Router).
-3. [ ] Move the avatar pixel maps into `src/pixel/` and draw them with Skia;
+2. [x] Scaffold with `npx create-expo-app` (TypeScript, Expo Router).
+3. [x] Move the avatar pixel maps into `src/pixel/` and draw them with Skia;
        keep the row-width test.
-4. [ ] `supabase init`, first migration with the ADR-0001 tables.
+4. [x] `supabase init`, first migration with the ADR-0001 tables.
 5. [ ] First development build on a phone (Android, or iPhone via a Mac).
-6. [ ] Spike: one geofence + check-in badge end to end.
+6. [x] Spike: one geofence + check-in badge end to end.

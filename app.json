@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Jerry Après",
+    "slug": "jerry-apres",
+    "version": "1.0.0",
+    "scheme": "jerryapres",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#1e1a2b",
+    "ios": {
+      "bundleIdentifier": "com.jerryapres.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "package": "com.jerryapres.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1e1a2b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font",
+      "expo-web-browser",
+      "expo-audio",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Jerry Après uses your location to check you in at lodges, bases and summits.",
+          "locationAlwaysAndWhenInUsePermission": "With your permission, Jerry Après checks you in as you arrive, and shows friends your spot while you choose to share, even when the app is closed.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "motionUsagePermission": false,
+          "androidForegroundServiceIcon": "./assets/notification-icon.png"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#ff2e93"
+        }
+      ],
+      "expo-asset",
+      "./plugins/withShortWindowsPaths"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": false
+    }
+  }
+}

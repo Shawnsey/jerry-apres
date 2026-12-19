@@ -188,7 +188,7 @@ create table live_locations (
 |-------|------|-------|
 | `profiles` | Self, accepted friends, anyone if `preferences.profile_public` | Self (not `id`) |
 | `preferences` | Self | Self |
-| `friendships` | Either side | Requester inserts `pending`; addressee updates to `accepted`/`blocked`; either side deletes |
+| `friendships` | Either side | Requester inserts `pending`; addressee answers a `pending` request with `accepted`/`blocked`; either side deletes, but only the blocker can lift a block. One row per pair |
 | `badges` | Everyone logged in | Nobody (migrations only) |
 | `user_badges` | Same as owner's profile | Nobody from the client; awarded by `security definer` functions |
 | `check_ins` | Self and accepted friends | Nobody from the client; written by the check-in function after it verifies the location (ADR-0003), which then checks badge rules |
@@ -244,9 +244,9 @@ friend checks so every policy uses the same definition.
 ## Action items
 
 1. [ ] Create the Supabase project; enable email OTP, Google and Apple providers.
-2. [ ] Add `supabase/migrations/` with the schema and RLS policies above.
-3. [ ] Add RLS tests (owner / friend / stranger) that run in CI.
-4. [ ] Build login + onboarding screens; save avatar choices to `profiles.avatar`.
-5. [ ] Write badge-award functions and the first badges (e.g. first check-in).
-6. [ ] Live-location sharing with expiry and the cleanup job.
-7. [ ] Age gate, privacy policy, account deletion before public launch.
+2. [x] Add `supabase/migrations/` with the schema and RLS policies above.
+3. [x] Add RLS tests (owner / friend / stranger) that run in CI.
+4. [x] Build login + onboarding screens; save avatar choices to `profiles.avatar`.
+5. [x] Write badge-award functions and the first badges (e.g. first check-in).
+6. [x] Live-location sharing with expiry and the cleanup job.
+7. [x] Age gate, privacy policy, account deletion before public launch.

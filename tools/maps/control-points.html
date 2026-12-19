@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map control points</title>
+<style>
+  body { font: 16px system-ui; margin: 16px; background: #1e1a2b; color: #fff4e0; }
+  canvas { image-rendering: pixelated; cursor: crosshair; display: block; margin: 8px 0; }
+  input { font: inherit; }
+</style>
+</head>
+<body>
+<p>Open a map from <code>assets/maps</code>, type a landmark's name and coordinates, then click it on the map.
+Pick 4-5, spread out, and paste the result into <code>src/pixel/maps.json</code>.</p>
+<input type="file" id="file" accept="image/png">
+<input id="name" placeholder="Summit" aria-label="Landmark name">
+<input id="at" placeholder="40.81092, -75.52025" aria-label="Latitude, longitude">
+<button id="undo">Undo</button>
+<canvas id="map" width="480" height="320"></canvas>
+<pre id="out">[]</pre>
+<script>
+  const SCALE = 3, points = [], img = new Image(), $ = (id) => document.getElementById(id);
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+  function draw() {
+    canvas.width = img.width * SCALE; canvas.height = img.height * SCALE;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ffd60a';
+    for (const p of points) ctx.fillRect(p.x * SCALE - 4, p.y * SCALE - 4, 8, 8);
+    $('out').textContent = JSON.stringify(points, null, 1);
+  }
+  $('file').onchange = (e) => { img.onload = draw; img.src = URL.createObjectURL(e.target.files[0]); };
+  $('undo').onclick = () => { points.pop(); draw(); };
+  canvas.onclick = (e) => {
+    const [lat, lng] = $('at').value.split(',').map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) { $('out').textContent = 'Type "lat, lng" first.'; return; }
+    points.push({ name: $('name').value || 'point', lat, lng, x: Math.round(e.offsetX / SCALE), y: Math.round(e.offsetY / SCALE) });
+    draw();
+  };
+</script>
+</body>
+</html>
