@@ -4,12 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Jerry Après: a 16-bit style native mobile app (iPhone and Android, React Native + Expo per ADR-0002) where skiers and snowboarders log in, build a pixel avatar, collect badges and see friends on pixel-art trail maps. Everything is pixel art. So far the repo holds a web prototype of the check-in screen, the brand assets, the avatar sprite and the architecture decisions. There is no backend, package manager, build step or linter yet.
+Jerry Après: a 16-bit style native mobile app (iPhone and Android, React Native + Expo per ADR-0002) where skiers and snowboarders log in, build a pixel avatar, collect badges and see friends on pixel-art trail maps. Everything is pixel art. So far the repo holds the brand assets, the avatar sprite and the architecture decisions. The app is not scaffolded: there is no backend, package manager, build step or linter yet.
 
 ## Commands
 
-- Run the tests: `node avatar/avatar.test.js` , `node brand/logo.test.js` and `node app/checkin.test.js` (plain `assert` scripts)
-- Run the app: open `index.html` (the check-in screen; logic in `app/checkin.js`, saved in `localStorage` until there is a backend)
+- Run the tests: `node avatar/avatar.test.js` and `node brand/logo.test.js` (plain `assert` scripts)
 - See the logo mark: open `brand/logo-preview.html`; the mark is a 32x32 pixel map in `brand/logo.js`, same format as the avatar layers
 - See the avatar: open `avatar/preview.html` in a browser
 
@@ -17,7 +16,7 @@ Jerry Après: a 16-bit style native mobile app (iPhone and Android, React Native
 
 `brand/colors.js` is the only place brand colors are defined; use its names rather than hex values. Like `avatar.js` it works as a browser global (`BrandColors`) and a CommonJS module, and pages load it before `avatar.js`. `docs/brand/brandkit.png` is the concept board for the look.
 
-Fonts come from `brand/fonts.css`: `--font-pixel` (Silkscreen Bold, sizes in multiples of 8px) for headlines, buttons and scores, `--font-text` for long text.
+The pixel font is `brand/fonts/Silkscreen-Bold.ttf`, sized in multiples of 8px, for headlines, buttons and scores. Long text uses the system font. `brand/fonts.css` applies this to the web preview pages only.
 
 ## Avatar
 
@@ -32,7 +31,7 @@ Fonts come from `brand/fonts.css`: `--font-pixel` (Silkscreen Bold, sizes in mul
 ADRs live in `docs/adr/`, numbered in order. None of it is built yet.
 
 - [ADR-0001](docs/adr/0001-login-and-user-data.md) (Accepted): login, user data, friends, badges and location privacy. Read before any work on those.
-- [ADR-0002](docs/adr/0002-languages-and-tech-stack.md) (Proposed): TypeScript, React Native + Expo, Skia for pixel art, Supabase.
+- [ADR-0002](docs/adr/0002-languages-and-tech-stack.md) (Accepted): TypeScript, React Native + Expo, Skia for pixel art, Supabase.
 - [ADR-0003](docs/adr/0003-location-geofences-and-trail-maps.md) (Proposed): background location, server-checked geofence badges, pixel-art trail maps made with Higgsfield, starter mountains Blue Mountain (PA) and Loon (NH).
 
 The constraints that shape code:
