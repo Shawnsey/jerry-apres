@@ -9,5 +9,7 @@
 - [ADR-0002: Languages and tech stack](docs/adr/0002-languages-and-tech-stack.md):
   native mobile app in TypeScript with React Native + Expo, Skia pixel art,
   background location and geofences.
+- [ADR-0003: Location, geofence badges and trail maps](docs/adr/0003-location-geofences-and-trail-maps.md):
+  server-checked check-ins and badges, friend tracking, pixel-art trail maps.
 
 Architecture decisions live in [`docs/adr/`](docs/adr/), numbered in order.

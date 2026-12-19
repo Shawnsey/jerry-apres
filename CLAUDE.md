@@ -38,7 +38,8 @@ The constraints that shape code:
 
 - Supabase is the whole backend, with no custom API server. Row Level Security is the security boundary, so each policy needs tests as owner, friend and stranger.
 - Login is passwordless. The service-role key never reaches the client or the repo.
-- Badges are awarded only by server-side database functions, never inserted by the client. Geofence events only report a check-in; a PostGIS check decides.
+- Badges are awarded only by server-side database functions, never inserted by the client. The app only reports a position (button tap or geofence event); one RPC verifies it with PostGIS and is the only writer of `check_ins`.
+- Automatic check-ins are opt-in and need "Always" location permission; the Check in button needs only "While using".
 - Live location is opt-in, friends-only and expiring. Only the latest point is stored, with no history. Background tracking runs only while sharing.
 - Location starts on `expo-location`; Transistorsoft's plugin is the upgrade path if battery or reliability falls short.
 - Maps are pixel art, never real street maps. Avatars are placed through each map's landmark control points.

@@ -37,23 +37,30 @@ Forces:
 
 1. Resorts, lodges, summits and other spots are **PostGIS polygons** in a
    `geofences` table, each linked to the badge it unlocks.
-2. On launch and after the user moves far, the app asks Supabase for the
-   **nearest ~15 geofences** and registers them as OS circles (under the
-   iPhone cap of 20).
-3. On a geofence enter event, the OS wakes the app and it sends lat, lng,
-   accuracy and time to a Supabase RPC.
-4. The RPC rejects poor fixes (accuracy worse than ~100 m) and impossible
-   speed since the last check-in, then runs `ST_Contains(polygon, point)` and
-   inserts into `user_badges`. Clients still cannot insert badges.
-5. A push notification and the in-app pop-up announce the badge.
+2. There are two ways to check in. A **Check in button** needs only "While
+   using" permission. **Automatic check-ins** are opt-in, off by default, and
+   request "Always" permission, which geofencing needs.
+3. With automatic check-ins on, on launch and after the user moves far, the
+   app asks Supabase for the **nearest ~15 geofences** and registers them as OS
+   circles (under the iPhone cap of 20).
+4. On a button tap or a geofence enter event, the app sends lat, lng, accuracy
+   and time to a Supabase RPC.
+5. The RPC rejects poor fixes (accuracy worse than ~100 m), finds the geofence
+   with `ST_Contains(polygon, point)`, and rejects impossible speed from the
+   previous check-in's spot and time. It then inserts the `check_ins` row and
+   any `user_badges`. It is the only way to create either; clients cannot
+   insert them. The submitted position is not stored.
+6. A push notification and the in-app pop-up announce the badge.
 
-Recorded tracks (while sharing) later allow speed, vertical and lift-ride
-badges.
+No tracks are recorded: ADR-0001 keeps only the latest position. Speed,
+vertical and lift-ride badges would need location history, so they are out of
+scope unless a later ADR changes that rule.
 
 ### Friend tracking
 
-- Starts only when the user taps "Share my spot" and picks a duration. This is
-  when "Always" permission is requested.
+- Starts only when the user taps "Share my spot" and picks a duration. "Always"
+  permission is requested here if automatic check-ins have not already granted
+  it.
 - One row per user in `live_locations`, updated at most every 15–30 s and
   after 10–25 m of movement. RLS lets only accepted friends read it; a
   scheduled job deletes it on expiry and the app stops tracking.
@@ -103,9 +110,11 @@ later through the same pipeline.
 ## Consequences
 
 - Need PostGIS enabled in Supabase and an import script for OpenSkiMap data.
+- Check-ins only work at spots that have a geofence.
 - Need a small tool to pick control points on a map image.
 - GPS can still be spoofed; accuracy and speed checks only stop casual cheats.
-- Background location drains battery; it only runs while sharing.
+- Continuous background tracking drains battery; it only runs while sharing.
+  Automatic check-ins use OS geofencing instead.
 
 ## Open items
 
