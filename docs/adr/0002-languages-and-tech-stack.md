@@ -1,6 +1,6 @@
 # ADR-0002: Languages and tech stack (native mobile app)
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Deciders:** shawnsey
 
@@ -160,7 +160,7 @@ supabase/       migrations (SQL), seed data, edge functions
 
 ## Action items
 
-1. [ ] Confirm this stack.
+1. [x] Confirm this stack.
 2. [ ] Scaffold with `npx create-expo-app` (TypeScript, Expo Router).
 3. [ ] Move the avatar pixel maps into `src/pixel/` and draw them with Skia;
        keep the row-width test.
