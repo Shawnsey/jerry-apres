@@ -168,6 +168,7 @@ create table check_ins (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references profiles on delete cascade,
   mountain   text not null,
+  geofence_id text not null,  -- the spot checked into; see geofences in ADR-0003
   created_at timestamptz not null default now()
 );
 
@@ -190,7 +191,7 @@ create table live_locations (
 | `friendships` | Either side | Requester inserts `pending`; addressee updates to `accepted`/`blocked`; either side deletes |
 | `badges` | Everyone logged in | Nobody (migrations only) |
 | `user_badges` | Same as owner's profile | Nobody from the client; awarded by `security definer` functions |
-| `check_ins` | Self and accepted friends | Self inserts; a trigger then checks badge rules |
+| `check_ins` | Self and accepted friends | Nobody from the client; written by the check-in function after it verifies the location (ADR-0003), which then checks badge rules |
 | `live_locations` | Accepted friends, only where `expires_at > now()` | Self upserts/deletes |
 
 A helper `is_friend(a uuid, b uuid)` (SQL function, `stable`) backs the
