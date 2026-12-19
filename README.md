@@ -1,5 +1,75 @@
 # jerry-apres
-16 bit app for skier / snowboarder check in badge collection
+
+16-bit app for skiers and snowboarders: check in at lodges, bases and summits,
+collect badges, and see friends on pixel-art trail maps. React Native + Expo,
+with Supabase as the whole backend.
+
+## Run it locally
+
+Needs Node 22+, Docker, and for Android a JDK 17 plus the Android SDK.
+
+```bash
+npm install
+npx supabase start          # local database, auth, realtime, functions
+cp .env.example .env.local  # paste ANON_KEY from: npx supabase status -o env
+npm run android             # development build on an emulator or phone
+```
+
+- Android builds need `JAVA_HOME` (a JDK 17) and `ANDROID_HOME` set. On Windows
+  the native build folders go to `~/.cxx-ja` to stay under the 260-character
+  path limit (`plugins/withShortWindowsPaths.js`).
+- iOS has not been built yet: it needs a Mac, or the paid Apple account.
+- Sign-in emails land in the local mail viewer at <http://127.0.0.1:54324>.
+- `.env.example` points at `10.0.2.2`, which is the host as the Android emulator
+  sees it. On a real phone use your computer's Wi-Fi address.
+- `node tools/seed-local.mjs <your email>` adds a few test friends.
+- Fake a position on the emulator: `adb emu geo fix -75.51364 40.82202`
+  (longitude first) is the Valley Lodge at Blue Mountain.
+
+## Check it
+
+```bash
+npm run typecheck
+npm test            # app logic, pixel art
+npm run test:rls    # every access policy as owner, friend and stranger
+```
+
+## Put it on the hosted project
+
+1. **Database.** The Supabase GitHub integration applies `supabase/migrations/`
+   when this is merged to `main`. To do it by hand:
+   `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+2. **Email codes and redirect URLs.** `npx supabase config push` sends the
+   `auth` block of `supabase/config.toml`. Without it, emails carry only a link.
+   The built-in mail service is heavily rate limited: add your own SMTP before
+   real users.
+3. **Push function.** `npx supabase functions deploy notify-sharing`.
+4. **App keys.** Put the project URL and anon key (Dashboard > Project Settings >
+   API) in `.env.local`. Never the service role key.
+
+## Set up by hand before launch
+
+| What | Why | Without it |
+| --- | --- | --- |
+| Google provider in Supabase (Google Cloud OAuth client) | "Sign in with Google" | The button stays hidden |
+| Apple provider (needs the $99/yr account) | Required by the App Store if Google is offered | The button stays hidden |
+| `npx eas init`, plus FCM credentials for Android | "A friend started sharing" pushes | Badge notifications still work; friend pushes don't |
+| Supabase Pro | Free projects pause after a quiet week | |
+| Walk the geofences on both mountains | They are drawn from map data, not yet checked on site | Some check-ins may miss |
+| Check Higgsfield's terms for commercial use | The trail maps are generated art | |
+| Legal review of the privacy text (`app/privacy.tsx`) and store location declarations | Background location is reviewed by Apple and Google | |
+
+## Tools
+
+| Script | Does |
+| --- | --- |
+| `tools/import-openskimap.mjs` | Rebuilds run and lift data for the two resorts |
+| `tools/maps/draw-basemap.mjs` | Draws the reference image for each trail map |
+| `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes control points |
+| `tools/maps/control-points.html` | Re-pick landmark points on a map by clicking |
+| `tools/make-icons.mjs`, `tools/make-sounds.mjs` | App icons and the two chiptunes |
+
+Run and lift data © OpenStreetMap contributors (ODbL).
 
 ## Docs
 

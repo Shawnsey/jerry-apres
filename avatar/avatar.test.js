@@ -13,4 +13,10 @@ for (const [name, layer] of Object.entries(A.LAYERS)) {
 }
 const nod = A.IDLE.frames.map(f => f.head);
 assert.strictEqual(Math.max(...nod) - Math.min(...nod), 2, 'head nod must be 2px');
+assert.deepStrictEqual(A.paletteFor({}), A.PALETTE, 'the default look is the original art');
+assert.deepStrictEqual(A.paletteFor(null), A.PALETTE);
+const bad = { jacket: 'constructor', skin: '__proto__', helmet: 7, goggles: 'yellow' };
+assert.deepStrictEqual(A.normalizeLook(bad), { ...A.DEFAULT_LOOK, goggles: 'yellow' }, 'unknown choices fall back');
+assert.strictEqual(A.paletteFor({ jacket: 'purple' }).J, A.SHADES.purple[1]);
+for (const rider of ['ski', 'snowboard']) for (const name of A.orderFor(rider)) assert.ok(A.LAYERS[name], name);
 console.log('avatar ok');

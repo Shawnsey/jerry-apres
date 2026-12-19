@@ -1,0 +1,63 @@
+# Local stack settings. `supabase config push` sends the auth block to the hosted project.
+project_id = "jerry-apres"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "jerryapres://auth-callback"
+additional_redirect_urls = ["jerryapres://auth-callback", "exp+jerry-apres://auth-callback"]
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.rate_limit]
+email_sent = 30
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+otp_length = 6
+otp_expiry = 3600
+
+# The default emails carry only a link; these add the 6-digit code from ADR-0001.
+[auth.email.template.magic_link]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[functions.notify-sharing]
+verify_jwt = true
+
+[analytics]
+enabled = false

@@ -1,0 +1,39 @@
+import art from '../../avatar/avatar';
+import { pixelSize, runs, stackTags } from '../pixel/art';
+import { BADGE_ART, ICONS, LOCKED, PALETTE } from '../pixel/sprites';
+
+test.each(Object.entries(BADGE_ART))('badge %s is 16x16 and uses known colors', (_name, rows) => {
+  expect(rows).toHaveLength(16);
+  for (const row of rows) {
+    expect(row).toHaveLength(16);
+    for (const c of row) if (c !== '.') expect(PALETTE[c] && LOCKED[c]).toBeTruthy();
+  }
+});
+
+test.each(Object.entries(ICONS))('icon %s is 12x12', (_name, rows) => {
+  expect(rows).toHaveLength(12);
+  for (const row of rows) expect(row).toMatch(/^[.W]{12}$/);
+});
+
+test('runs covers every painted pixel once', () => {
+  const rows = art.LAYERS.body.rows;
+  const painted = rows.join('').replaceAll('.', '').length;
+  expect(runs(rows).reduce((n, r) => n + r.w, 0)).toBe(painted);
+  expect(runs(['aa.ab'])).toEqual([
+    { x: 0, y: 0, w: 2, key: 'a' }, { x: 3, y: 0, w: 1, key: 'a' }, { x: 4, y: 0, w: 1, key: 'b' },
+  ]);
+});
+
+test('art pixels are a whole number of screen pixels', () => {
+  for (const density of [2, 2.625, 3]) {
+    const s = pixelSize(360, 32, density);
+    expect(s * density).toBeCloseTo(Math.round(s * density));
+    expect(s * 32).toBeLessThanOrEqual(360);
+  }
+  expect(pixelSize(0, 480, 3) * 3).toBe(1);
+});
+
+test('name tags never cover each other', () => {
+  const tags = stackTags([{ x: 0, y: 0 }, { x: 50, y: 4 }, { x: 60, y: 8 }, { x: 400, y: 0 }]);
+  expect(tags.map((p) => p.y)).toEqual([0, 16, 32, 0]);
+});

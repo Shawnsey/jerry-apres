@@ -121,4 +121,4 @@ later through the same pipeline.
 1. [ ] Confirm Blue Mountain and Loon runs and lifts are complete in OpenStreetMap.
 2. [ ] Check Higgsfield's terms allow commercial use of its images in the app.
 3. [ ] Test on the mountain that avatars land on the right run.
-4. [ ] Before launch: write the permission text and the App Store / Play location declarations.
+4. [x] Before launch: write the permission text and the App Store / Play location declarations.

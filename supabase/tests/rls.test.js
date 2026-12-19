@@ -1,0 +1,306 @@
+// Every policy as owner, friend and stranger, against the local stack
+// (`npx supabase start`). Run with `npm run test:rls`.
+const { execSync } = require('node:child_process');
+const { createClient } = require('@supabase/supabase-js');
+
+const env = Object.fromEntries(execSync('npx supabase status -o env', { stdio: ['ignore', 'pipe', 'ignore'] })
+  .toString().split('\n').map((l) => l.match(/^(\w+)="(.*)"/)).filter(Boolean).map((m) => [m[1], m[2]]));
+if (!env.API_URL?.includes('127.0.0.1')) throw new Error('refusing to run outside the local stack');
+
+const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, opts);
+const anon = createClient(env.API_URL, env.ANON_KEY, opts);
+
+const BLUE_BASE = { p_lat: 40.82202, p_lng: -75.51364 };
+const BLUE_PUB = { p_lat: 40.81092, p_lng: -75.52025 };
+const LOON_SUMMIT = { p_lat: 44.03771, p_lng: -71.62817 };
+const here = (spot, extra) => ({ ...spot, p_accuracy: 10, ...extra });
+const soon = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+async function rider(name) {
+  const email = `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.local`;
+  const password = 'local-test-only-password';
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  const db = createClient(env.API_URL, env.ANON_KEY, opts);
+  const signIn = await db.auth.signInWithPassword({ email, password });
+  if (signIn.error) throw signIn.error;
+  return { id: data.user.id, db, username: `${name}_${data.user.id.slice(0, 8)}` };
+}
+
+/** Rows returned, or [] when the database refused. */
+const rows = async (query) => (await query).data ?? [];
+const refused = async (query) => expect((await query).error).not.toBeNull();
+
+let owner, friend, stranger;
+
+beforeAll(async () => {
+  [owner, friend, stranger] = await Promise.all(['owner', 'friend', 'stranger'].map(rider));
+  for (const u of [owner, friend, stranger]) {
+    const { error } = await u.db.from('profiles').update({ username: u.username, display_name: u.username }).eq('id', u.id);
+    if (error) throw error;
+  }
+  const asked = await friend.db.from('friendships').insert({ requester_id: friend.id, addressee_id: owner.id });
+  if (asked.error) throw asked.error;
+});
+
+afterAll(async () => {
+  await Promise.all([owner, friend, stranger].map((u) => u?.db.realtime.disconnect()));
+  await Promise.all([owner, friend, stranger].filter(Boolean).map((u) => admin.auth.admin.deleteUser(u.id)));
+});
+
+describe('friendships', () => {
+  test('only the two sides see a request', async () => {
+    expect(await rows(owner.db.from('friendships').select())).toHaveLength(1);
+    expect(await rows(friend.db.from('friendships').select())).toHaveLength(1);
+    expect(await rows(stranger.db.from('friendships').select())).toHaveLength(0);
+  });
+
+  test('a pending request grants nothing', async () => {
+    expect(await rows(friend.db.from('profiles').select().eq('id', owner.id))).toHaveLength(0);
+    const list = await rows(owner.db.rpc('my_friends'));
+    expect(list).toMatchObject([{ other_id: friend.id, status: 'pending', incoming: true, avatar: null }]);
+  });
+
+  test('you cannot accept your own request, forge one, or ask twice from either side', async () => {
+    await friend.db.from('friendships').update({ status: 'accepted' }).eq('requester_id', friend.id);
+    await refused(stranger.db.from('friendships').insert({ requester_id: owner.id, addressee_id: stranger.id }));
+    await refused(stranger.db.from('friendships').insert({ requester_id: stranger.id, addressee_id: owner.id, status: 'accepted' }));
+    await refused(owner.db.from('friendships').insert({ requester_id: owner.id, addressee_id: friend.id }));
+    expect((await rows(owner.db.from('friendships').select()))[0].status).toBe('pending');
+  });
+
+  test('a stranger cannot accept or delete it', async () => {
+    await stranger.db.from('friendships').update({ status: 'accepted' }).eq('requester_id', friend.id);
+    await stranger.db.from('friendships').delete().eq('requester_id', friend.id);
+    expect((await rows(owner.db.from('friendships').select()))[0].status).toBe('pending');
+  });
+
+  test('the addressee accepts', async () => {
+    const { error } = await owner.db.from('friendships').update({ status: 'accepted' }).eq('requester_id', friend.id);
+    expect(error).toBeNull();
+    expect((await rows(friend.db.rpc('my_friends')))[0]).toMatchObject({ status: 'accepted', avatar: {} });
+  });
+
+  test('is_friend does not answer about other pairs', async () => {
+    expect((await stranger.db.rpc('is_friend', { a: owner.id, b: friend.id })).data).toBe(false);
+    expect((await friend.db.rpc('is_friend', { a: friend.id, b: owner.id })).data).toBe(true);
+  });
+});
+
+describe('profiles and preferences', () => {
+  test('owner and friend read the profile, stranger and anon do not', async () => {
+    const read = (db) => rows(db.from('profiles').select().eq('id', owner.id));
+    expect(await read(owner.db)).toHaveLength(1);
+    expect(await read(friend.db)).toHaveLength(1);
+    expect(await read(stranger.db)).toHaveLength(0);
+    expect(await read(anon)).toHaveLength(0);
+  });
+
+  test('only the owner changes it, and never its id', async () => {
+    for (const u of [friend, stranger]) await u.db.from('profiles').update({ display_name: 'hacked' }).eq('id', owner.id);
+    expect((await rows(owner.db.from('profiles').select().eq('id', owner.id)))[0].display_name).toBe(owner.username);
+    await refused(owner.db.from('profiles').update({ id: stranger.id }).eq('id', owner.id));
+    await refused(owner.db.from('profiles').insert({ id: owner.id, username: 'another_one', display_name: 'x' }));
+  });
+
+  test('preferences are private to their owner', async () => {
+    expect(await rows(owner.db.from('preferences').select())).toHaveLength(1);
+    for (const u of [friend, stranger]) {
+      expect(await rows(u.db.from('preferences').select().eq('user_id', owner.id))).toHaveLength(0);
+      await u.db.from('preferences').update({ profile_public: true }).eq('user_id', owner.id);
+    }
+    expect((await rows(owner.db.from('preferences').select()))[0].profile_public).toBe(false);
+  });
+
+  test('profile_public opens the profile to strangers', async () => {
+    await owner.db.from('preferences').update({ profile_public: true }).eq('user_id', owner.id);
+    expect(await rows(stranger.db.from('profiles').select().eq('id', owner.id))).toHaveLength(1);
+    await owner.db.from('preferences').update({ profile_public: false }).eq('user_id', owner.id);
+    expect(await rows(stranger.db.from('profiles').select().eq('id', owner.id))).toHaveLength(0);
+  });
+
+  test('find_rider gives name only, by exact username', async () => {
+    const found = await rows(stranger.db.rpc('find_rider', { p_username: ` ${owner.username.toUpperCase()} ` }));
+    expect(found).toEqual([{ id: owner.id, username: owner.username, display_name: owner.username, rider_type: 'snowboard' }]);
+    expect(await rows(stranger.db.rpc('find_rider', { p_username: 'owner' }))).toHaveLength(0);
+    await refused(anon.rpc('find_rider', { p_username: owner.username }));
+  });
+});
+
+describe('check-ins and badges', () => {
+  test('clients cannot write check_ins, badges or reference data', async () => {
+    await refused(owner.db.from('check_ins').insert({ user_id: owner.id, mountain: 'blue', geofence_id: 'blue-base' }));
+    await refused(owner.db.from('user_badges').insert({ user_id: owner.id, badge_id: 'first-chair' }));
+    await refused(owner.db.from('badges').insert({ id: 'mine', name: 'x', description: 'x', sprite: 'x' }));
+    await refused(owner.db.from('geofences').delete().eq('id', 'blue-base'));
+    await refused(owner.db.from('mountains').update({ name: 'x' }).eq('id', 'blue'));
+    await refused(owner.db.from('ski_features').delete().eq('mountain', 'blue'));
+    await refused(anon.rpc('check_in', here(BLUE_BASE)));
+    expect(await rows(owner.db.from('badges').select())).toHaveLength(10);
+    expect(await rows(anon.from('badges').select())).toHaveLength(0);
+  });
+
+  const status = async (args) => (await owner.db.rpc('check_in', args)).data?.status;
+
+  test('rejects poor fixes, old events and places with no spot', async () => {
+    expect(await status(here(BLUE_BASE, { p_accuracy: 250 }))).toBe('poor_fix');
+    expect(await status(here(BLUE_BASE, { p_at: soon(-60) }))).toBe('stale');
+    expect(await status(here({ p_lat: 40.0, p_lng: -75.0 }))).toBe('no_spot');
+    expect(await rows(owner.db.from('check_ins').select())).toHaveLength(0);
+  });
+
+  test('a good fix records the spot and awards badges once', async () => {
+    const first = (await owner.db.rpc('check_in', here(BLUE_BASE))).data;
+    expect(first.status).toBe('ok');
+    expect(first.spots.map((s) => s.id)).toEqual(['blue-base']);
+    expect(first.badges.map((b) => b.id)).toEqual(expect.arrayContaining(['first-chair', 'blue-base']));
+    const again = (await owner.db.rpc('check_in', here(BLUE_BASE))).data;
+    expect(again).toMatchObject({ status: 'ok', badges: [] });
+    expect(await rows(owner.db.from('check_ins').select())).toHaveLength(1);
+  });
+
+  test('overlapping spots all count', async () => {
+    const pub = (await owner.db.rpc('check_in', here(BLUE_PUB))).data;
+    expect(pub.spots.map((s) => s.id).sort()).toEqual(['blue-apres', 'blue-summit']);
+    expect(pub.badges.map((b) => b.id)).toEqual(expect.arrayContaining(['blue-apres', 'blue-summit']));
+  });
+
+  test('New Hampshire a moment later is impossibly fast', async () => {
+    expect(await status(here(LOON_SUMMIT))).toBe('too_fast');
+  });
+
+  test('a day later it counts, and completes the tour', async () => {
+    const { error } = await admin.from('check_ins').update({ created_at: soon(-24 * 60) }).eq('user_id', owner.id);
+    expect(error).toBeNull();
+    const loon = (await owner.db.rpc('check_in', here(LOON_SUMMIT))).data;
+    expect(loon.badges.map((b) => b.id)).toEqual(expect.arrayContaining(['loon-summit', 'east-coast-tour']));
+  });
+
+  test('friends see check-ins and badges, strangers do not', async () => {
+    for (const table of ['check_ins', 'user_badges']) {
+      const read = async (db) => (await rows(db.from(table).select().eq('user_id', owner.id))).length;
+      expect(await read(owner.db)).toBeGreaterThan(0);
+      expect(await read(friend.db)).toBeGreaterThan(0);
+      expect(await read(stranger.db)).toBe(0);
+    }
+  });
+
+  test('nearest_geofences returns circles, closest first, under the iPhone cap', async () => {
+    const spots = await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 50 }));
+    expect(spots).toHaveLength(6);
+    expect(spots[0].mountain).toBe('loon');
+    for (const s of spots) expect(s.radius_m).toBeGreaterThanOrEqual(100);
+    expect(await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 2 }))).toHaveLength(2);
+  });
+});
+
+describe('live locations', () => {
+  const point = (u, extra) => ({ user_id: u.id, lat: 40.815, lng: -75.515, expires_at: soon(60), ...extra });
+  const seenBy = async (db) => (await rows(db.from('live_locations').select().eq('user_id', owner.id))).length;
+
+  test('only you can create or move your spot, for at most 8 hours', async () => {
+    await refused(friend.db.from('live_locations').insert(point(owner)));
+    await refused(owner.db.from('live_locations').insert(point(owner, { expires_at: soon(600) })));
+    expect((await owner.db.from('live_locations').upsert(point(owner))).error).toBeNull();
+    expect((await owner.db.from('live_locations').upsert(point(owner, { lat: 40.816 }))).error).toBeNull();
+  });
+
+  test('friends read it, strangers do not', async () => {
+    expect(await seenBy(owner.db)).toBe(1);
+    expect(await seenBy(friend.db)).toBe(1);
+    expect(await seenBy(stranger.db)).toBe(0);
+    expect(await seenBy(anon)).toBe(0);
+  });
+
+  test('friends cannot move or delete it', async () => {
+    await friend.db.from('live_locations').update({ lat: 0 }).eq('user_id', owner.id);
+    await friend.db.from('live_locations').delete().eq('user_id', owner.id);
+    expect((await rows(friend.db.from('live_locations').select()))[0].lat).toBe(40.816);
+  });
+
+  test('realtime reaches the friend and not the stranger', async () => {
+    const heard = { friend: 0, stranger: 0 };
+    const channels = await Promise.all(Object.keys(heard).map(async (who) => {
+      const u = who === 'friend' ? friend : stranger;
+      await u.db.realtime.setAuth((await u.db.auth.getSession()).data.session.access_token);
+      return new Promise((resolve, reject) => {
+        const channel = u.db.channel(`t-${who}`).on('postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'live_locations' }, () => { heard[who]++; })
+          .subscribe((s) => { if (s === 'SUBSCRIBED') resolve([u, channel]); if (s === 'CHANNEL_ERROR') reject(new Error(s)); });
+      });
+    }));
+    // The server starts streaming a moment after it acknowledges the subscription.
+    for (let i = 0; i < 20 && !heard.friend; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      await owner.db.from('live_locations').upsert(point(owner, { lat: 40.8161 + i / 1e5 }));
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const [u, channel] of channels) await u.db.removeChannel(channel);
+    expect(heard.friend).toBeGreaterThan(0);
+    expect(heard.stranger).toBe(0);
+  }, 60_000);
+
+  test('an expired spot is invisible to friends even before cleanup', async () => {
+    await admin.from('live_locations').update({ expires_at: soon(-1) }).eq('user_id', owner.id);
+    expect(await seenBy(friend.db)).toBe(0);
+  });
+
+  test('sharing stops by deleting the row', async () => {
+    await owner.db.from('live_locations').upsert(point(owner));
+    expect((await owner.db.from('live_locations').delete().eq('user_id', owner.id)).error).toBeNull();
+    expect(await seenBy(owner.db)).toBe(0);
+  });
+});
+
+describe('push', () => {
+  test('tokens are private and push_state is server-only', async () => {
+    expect((await friend.db.rpc('register_push_token', { p_token: `ExponentPushToken[${friend.id}]` })).error).toBeNull();
+    expect(await rows(friend.db.from('push_tokens').select())).toHaveLength(1);
+    expect(await rows(owner.db.from('push_tokens').select())).toHaveLength(0);
+    await refused(owner.db.from('push_tokens').insert({ token: 'x', user_id: owner.id }));
+    await refused(owner.db.from('push_state').select());
+    await friend.db.from('push_tokens').delete().eq('user_id', friend.id);
+  });
+
+  test('notify-sharing needs a signed-in caller who is actually sharing', async () => {
+    expect((await anon.functions.invoke('notify-sharing')).error).not.toBeNull();
+    expect((await owner.db.functions.invoke('notify-sharing')).data).toEqual({ sent: 0 });
+  }, 60_000);
+});
+
+describe('blocking and deletion', () => {
+  test('a blocked rider cannot lift the block, ask again or find you', async () => {
+    expect((await owner.db.rpc('block_rider', { p_id: friend.id })).error).toBeNull();
+    await friend.db.from('friendships').delete().eq('addressee_id', owner.id);
+    await friend.db.from('friendships').delete().eq('requester_id', owner.id);
+    await refused(friend.db.from('friendships').insert({ requester_id: friend.id, addressee_id: owner.id }));
+    expect(await rows(friend.db.rpc('my_friends'))).toHaveLength(0);
+    expect(await rows(friend.db.rpc('find_rider', { p_username: owner.username }))).toHaveLength(0);
+    expect(await rows(friend.db.from('profiles').select().eq('id', owner.id))).toHaveLength(0);
+    // Blocking back must not turn their block into one they can remove.
+    await friend.db.rpc('block_rider', { p_id: owner.id });
+    expect((await rows(owner.db.rpc('my_friends')))[0]).toMatchObject({ status: 'blocked', incoming: true });
+  });
+
+  test('blocking a stranger cannot be turned into a friendship', async () => {
+    const [victim, snoop] = await Promise.all(['victim', 'snoop'].map(rider));
+    await victim.db.from('live_locations').upsert({ user_id: victim.id, lat: 40.815, lng: -75.515, expires_at: soon(60) });
+    await snoop.db.rpc('block_rider', { p_id: victim.id });
+    await snoop.db.from('friendships').update({ status: 'accepted' }).eq('requester_id', victim.id);
+    expect((await rows(snoop.db.from('friendships').select()))[0].status).toBe('blocked');
+    expect(await rows(snoop.db.from('live_locations').select().eq('user_id', victim.id))).toHaveLength(0);
+    expect(await rows(snoop.db.from('profiles').select().eq('id', victim.id))).toHaveLength(0);
+    await Promise.all([victim, snoop].map((u) => admin.auth.admin.deleteUser(u.id)));
+  });
+
+  test('delete_account removes the user and everything hanging off them', async () => {
+    const gone = await rider('gone');
+    await gone.db.rpc('check_in', here(BLUE_BASE));
+    expect((await gone.db.rpc('delete_account')).error).toBeNull();
+    for (const [table, column] of [['profiles', 'id'], ['preferences', 'user_id'], ['check_ins', 'user_id'], ['user_badges', 'user_id']]) {
+      expect(await rows(admin.from(table).select().eq(column, gone.id))).toHaveLength(0);
+    }
+    await refused(anon.rpc('delete_account'));
+  });
+});

@@ -1,0 +1,76 @@
+{
+ "blue": [
+  {
+   "name": "Valley Lodge",
+   "lat": 40.82202,
+   "lng": -75.51364,
+   "x": 0.5282,
+   "y": 0.8019
+  },
+  {
+   "name": "Main Street Express top",
+   "lat": 40.809303,
+   "lng": -75.517537,
+   "x": 0.6295,
+   "y": 0.1471
+  },
+  {
+   "name": "Comet Quad top",
+   "lat": 40.809837,
+   "lng": -75.508297,
+   "x": 0.3895,
+   "y": 0.1746
+  },
+  {
+   "name": "Vista Chair bottom",
+   "lat": 40.812526,
+   "lng": -75.518131,
+   "x": 0.6449,
+   "y": 0.3131
+  },
+  {
+   "name": "Challenge Express bottom",
+   "lat": 40.82099,
+   "lng": -75.513362,
+   "x": 0.521,
+   "y": 0.7489
+  }
+ ],
+ "loon": [
+  {
+   "name": "Gondola base",
+   "lat": 44.056523,
+   "lng": -71.629735,
+   "x": 0.3332,
+   "y": 0.9034
+  },
+  {
+   "name": "Loon summit (gondola top)",
+   "lat": 44.03778,
+   "lng": -71.62729,
+   "x": 0.292,
+   "y": 0.2446
+  },
+  {
+   "name": "North Peak top",
+   "lat": 44.035051,
+   "lng": -71.619916,
+   "x": 0.1678,
+   "y": 0.1487
+  },
+  {
+   "name": "Lincoln Express top",
+   "lat": 44.036366,
+   "lng": -71.63851,
+   "x": 0.4809,
+   "y": 0.1949
+  },
+  {
+   "name": "Timbertown Quad bottom",
+   "lat": 44.042903,
+   "lng": -71.661449,
+   "x": 0.8672,
+   "y": 0.4247
+  }
+ ]
+}
