@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jerry Après: Check in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="brand/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--ink); color: var(--offWhite); font: 16px var(--font-text); }
+  main { max-width: 360px; margin: 0 auto; padding: 24px 16px; text-align: center; }
+  canvas { image-rendering: pixelated; }
+  h1 { margin: 8px 0 16px; font: 700 32px/1.25 var(--font-pixel); color: var(--yellow); }
+  label { display: block; margin: 16px 0 8px; font: 700 16px var(--font-pixel); color: var(--teal); }
+  input { width: 100%; padding: 12px; font: inherit; font-size: 18px; text-align: center; background: var(--offWhite); color: var(--ink); border: 4px solid var(--purple); }
+  button { width: 100%; margin-top: 16px; padding: 24px; font: 700 32px var(--font-pixel); background: var(--yellow); color: var(--ink); border: 4px solid var(--magenta); box-shadow: 0 8px 0 var(--purple); cursor: pointer; }
+  button:active { transform: translateY(8px); box-shadow: none; }
+  :focus-visible { outline: 4px solid var(--teal); outline-offset: 4px; }
+  #status { min-height: 3em; margin-top: 24px; font-size: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="logo" role="img" aria-label="Jerry Après logo"></canvas>
+  <h1>JERRY APRÈS</h1>
+  <canvas id="rider" role="img" aria-label="Your pixel-art snowboarder"></canvas>
+  <form id="form">
+    <label for="mountain">MOUNTAIN</label>
+    <input id="mountain" maxlength="60" autocomplete="off" enterkeyhint="go">
+    <button>CHECK IN</button>
+  </form>
+  <p id="status" role="status"></p>
+</main>
+<script src="brand/colors.js"></script>
+<script src="brand/logo.js"></script>
+<script src="avatar/avatar.js"></script>
+<script src="app/checkin.js"></script>
+<script>
+  for (const [name, value] of Object.entries(BrandColors)) document.documentElement.style.setProperty('--' + name, value);
+
+  const logo = document.getElementById('logo');
+  logo.width = logo.height = Logo.SIZE * 3;
+  Logo.drawLogo(logo.getContext('2d'), 3);
+
+  const rider = document.getElementById('rider');
+  rider.width = Avatar.W * 5;
+  rider.height = Avatar.H * 5;
+  const ctx = rider.getContext('2d');
+  let frame = 0;
+  const draw = () => {
+    ctx.clearRect(0, 0, rider.width, rider.height);
+    Avatar.drawAvatar(ctx, frame++, 5);
+  };
+  draw();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 1000 / Avatar.IDLE.fps);
+
+  // Reading window.localStorage throws when the browser blocks storage.
+  let storage;
+  try { storage = localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('blocked'); } }; }
+
+  const input = document.getElementById('mountain');
+  const status = document.getElementById('status');
+  const last = CheckIn.load(storage).at(-1);
+  if (last) {
+    input.value = last.mountain;
+    status.textContent = `Last check-in: ${last.mountain}, ${new Date(last.at).toLocaleDateString()}`;
+  }
+  document.getElementById('form').addEventListener('submit', event => {
+    event.preventDefault();
+    status.textContent = CheckIn.checkIn(storage, input.value).message;
+  });
+</script>
+</body>
+</html>

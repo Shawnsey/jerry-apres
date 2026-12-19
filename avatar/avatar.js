@@ -4,19 +4,21 @@
 (function (root) {
   const W = 32, H = 41;
 
-  // Sweetie 16 palette by GrafxKid (free to use), plus darker/lighter ramps
-  // so every material has a lit left side and a shaded right side.
+  const C = typeof require === 'function' ? require('../brand/colors.js') : root.BrandColors;
+
+  // Brand colors plus lighter/darker shades, so every material has a lit left
+  // side and a shaded right side. Outline and skin are sprite-only colors.
   const PALETTE = {
     K: '#140c1c', // outline
     X: 'rgba(0,0,0,0.4)', // ground shadow
-    H: '#b13e53', h: '#ef7d57', d: '#73172d', // helmet
-    G: '#333c57', L: '#41a6f6', l: '#73eff7', N: '#29366f', // goggles
+    H: C.magenta, h: '#ff74b8', d: '#b8146a', // helmet
+    G: C.ink, L: C.teal, l: '#a8fff2', N: '#009b8a', // goggles
     S: '#f4b494', s: '#c97c5d', c: '#a05b47', // skin, shade, stubble
-    J: '#3b5dc9', i: '#5b7fe0', j: '#29366f', Z: '#94b0c2', T: '#38b764', t: '#257179', // jacket
-    M: '#b13e53', m: '#73172d', // mittens
-    P: '#566c86', Q: '#7a90aa', p: '#333c57', // pants
-    B: '#5d275d', b: '#29366f', // boots
-    W: '#ffcd75', v: '#fff2c2', y: '#d9a04e', w: '#a7f070', D: '#333c57', // board
+    J: C.blue, i: '#6aa6ff', j: '#1a56c4', Z: C.offWhite, T: C.teal, t: '#009b8a', // jacket
+    M: C.magenta, m: '#b8146a', // mittens
+    P: C.purple, Q: '#9260f2', p: '#48199f', // pants
+    B: C.teal, b: '#009b8a', // boots
+    W: C.yellow, v: C.offWhite, y: '#e0a800', w: C.teal, D: C.magenta, // board
   };
 
   const boardRows = [];

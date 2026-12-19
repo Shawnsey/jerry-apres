@@ -1,0 +1,13 @@
+/* Silkscreen Bold (SIL Open Font License, see fonts/OFL.txt): headlines, buttons, scores.
+   Use sizes in multiples of 8px so the pixels stay sharp. Long text uses a system font. */
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('fonts/Silkscreen-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --font-pixel: 'Silkscreen', monospace;
+  --font-text: system-ui, sans-serif;
+}
