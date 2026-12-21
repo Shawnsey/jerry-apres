@@ -8,22 +8,45 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import art from '../../avatar/avatar';
-import { ButtonFrame, PRESS_SHIFT } from '../pixel/ButtonFrame';
+import { ButtonFrame, PRESS_SHIFT, PX } from '../pixel/ButtonFrame';
 import { buttonPalette } from '../pixel/button';
 import { useMotionReduced } from './motion';
 import { color, font, space } from './theme';
 
 const NOTCH = 4;
+const GRAY = ['#6c6784', '#3f385a', color.surface]; // [lit, base, shaded], like the avatar's SHADES
+const RIM = ['#8d86a8', color.edge, '#3b3454'];
 
-/** A frame with notched corners, built from rectangles so it stays crisp at any size. */
-export function PixelBox({ children, fill = color.surface, edge = color.edge, style, padding = space(3) }: {
-  children?: ReactNode; fill?: string; edge?: string; style?: StyleProp<ViewStyle>; padding?: number;
+/** A solid shape with stepped corners, `t`, `r`, `b` and `l` art pixels in from its parent's sides. */
+function Slab({ fill, t, r = t, b = t, l = t }: { fill: string; t: number; r?: number; b?: number; l?: number }) {
+  return [[2, 0], [1, 1], [0, 2]].map(([x, y]) => (
+    <View key={x} style={{ position: 'absolute', backgroundColor: fill, top: (t + y) * PX, right: (r + x) * PX, bottom: (b + y) * PX, left: (l + x) * PX }} />
+  ));
+}
+
+/**
+ * A shaded pixel frame in the buttons' style. It is plain views rather than Skia,
+ * because the avatar screen shows about 50 at once. It holds
+ * the panel color, or its own base shade when `solid`.
+ */
+export function PixelBox({ children, shades = RIM, solid = false, ring, sunk = false, style, padding = space(3) }: {
+  children?: ReactNode; shades?: string[]; solid?: boolean; ring?: string; sunk?: boolean; style?: StyleProp<ViewStyle>; padding?: number;
 }) {
+  const [lit, base, shaded] = shades;
+  const o = ring ? 2 : 0;
+  // The light comes from above, so a raised box is thick at the bottom and a sunk one is shadowed at the top.
+  const top = o + (sunk ? 3 : 2), bottom = o + (sunk ? 2 : 3);
   return (
     <View style={style}>
-      <View style={[styles.wide, { backgroundColor: edge }]} />
-      <View style={[styles.tall, { backgroundColor: edge }]} />
-      <View style={{ flexGrow: 1, margin: NOTCH, padding, backgroundColor: fill }}>{children}</View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {ring ? <Slab fill={ring} t={0} /> : null}
+        <Slab fill={art.PALETTE.z} t={o} />
+        <Slab fill={sunk ? lit : shaded} t={o + 1} />
+        <Slab fill={sunk ? shaded : lit} t={o + 1} r={o + 2} b={bottom} />
+        <Slab fill={base} t={top} r={o + 2} b={bottom} l={o + 2} />
+        {solid ? null : <Slab fill={color.surface} t={top + 1} r={o + 3} b={bottom + 1} l={o + 3} />}
+      </View>
+      <View style={{ flexGrow: 1, margin: NOTCH, padding }}>{children}</View>
     </View>
   );
 }
@@ -69,7 +92,7 @@ const BUTTONS = {
   primary: { palette: buttonPalette(art.SHADES.yellow), text: color.ink },
   secondary: { palette: buttonPalette(art.SHADES.purple), text: color.offWhite },
   danger: { palette: buttonPalette(art.SHADES.magenta), text: color.ink },
-  quiet: { palette: buttonPalette(['#6c6784', '#3f385a', color.surface]), text: color.offWhite },
+  quiet: { palette: buttonPalette(GRAY), text: color.offWhite },
 };
 
 export function Button({ label, onPress, kind = 'primary', busy = false, disabled = false, style, accessibilityLabel }: {
@@ -108,7 +131,7 @@ export function Input({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={styles.gap}>
       <Txt kind="muted">{label}</Txt>
-      <PixelBox padding={0}>
+      <PixelBox sunk padding={0}>
         <TextInput accessibilityLabel={label} placeholderTextColor={color.edge} {...props} style={[styles.input, props.style]} />
       </PixelBox>
     </View>
@@ -117,7 +140,7 @@ export function Input({ label, ...props }: TextInputProps & { label: string }) {
 
 /** One choice out of a few. */
 export function Choices<T extends string | number>({ label, value, options, onChange }: {
-  label: string; value: T | null; options: { value: T; label: string; swatch?: string }[]; onChange: (v: T) => void;
+  label: string; value: T | null; options: { value: T; label: string; swatch?: string[] }[]; onChange: (v: T) => void;
 }) {
   return (
     <View style={styles.gap} accessibilityRole="radiogroup" accessibilityLabel={label}>
@@ -135,12 +158,12 @@ export function Choices<T extends string | number>({ label, value, options, onCh
               hitSlop={4}
             >
               {o.swatch ? (
-                // Light frame over a dark inner ring, so selection shows on every swatch color.
-                <PixelBox fill={o.swatch} edge={on ? color.offWhite : color.edge} padding={0}>
-                  <View style={[styles.swatch, on && styles.swatchOn]}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
+                // Light ring over the box's dark outline, so selection shows on every swatch color.
+                <PixelBox solid shades={o.swatch} ring={on ? color.offWhite : undefined} padding={0}>
+                  <View style={styles.swatch}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
                 </PixelBox>
               ) : (
-                <PixelBox fill={on ? color.purple : color.surface} edge={on ? color.yellow : color.edge} padding={space(2)}>
+                <PixelBox solid shades={on ? art.SHADES.purple : GRAY} ring={on ? color.yellow : undefined} sunk={on} padding={space(2)}>
                   <Text style={styles.choice}>{o.label}</Text>
                 </PixelBox>
               )}
@@ -182,7 +205,7 @@ export const Loading = () => (
 export function ErrorNote({ error, retry }: { error?: string | null; retry?: () => void }) {
   if (!error) return null;
   return (
-    <PixelBox edge={color.magenta}>
+    <PixelBox shades={art.SHADES.magenta}>
       <Txt kind="error" accessibilityLiveRegion="polite">{error}</Txt>
       {retry ? <Button label="Try again" kind="quiet" onPress={retry} /> : null}
     </PixelBox>
@@ -190,8 +213,6 @@ export function ErrorNote({ error, retry }: { error?: string | null; retry?: () 
 }
 
 const styles = StyleSheet.create({
-  wide: { position: 'absolute', top: NOTCH, bottom: NOTCH, left: 0, right: 0 },
-  tall: { position: 'absolute', top: 0, bottom: 0, left: NOTCH, right: NOTCH },
   screen: { flex: 1, backgroundColor: color.ink },
   content: { padding: space(4), gap: space(4), paddingBottom: space(10) },
   header: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2), gap: space(2) },
@@ -206,7 +227,6 @@ const styles = StyleSheet.create({
   gap: { gap: space(2) },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   swatch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  swatchOn: { borderWidth: 3, borderColor: color.ink },
   tick: { fontSize: 20, color: color.ink, fontWeight: '900' },
   choice: { fontFamily: font.pixel, fontSize: 16, color: color.offWhite, minHeight: 24, paddingHorizontal: space(1) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3) },

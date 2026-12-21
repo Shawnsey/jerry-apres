@@ -7,7 +7,7 @@ import { Sprite } from './PixelArt';
 
 // About 2 points, the size of the button font's pixels, in whole screen pixels.
 const density = PixelRatio.get();
-const PX = Math.round(2 * density) / density;
+export const PX = Math.round(2 * density) / density;
 export const PRESS_SHIFT = PRESS * PX;
 
 /** Fills its parent with a shaded pixel frame, sized once the parent is laid out. */
