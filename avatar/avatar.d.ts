@@ -3,6 +3,7 @@ type Part = 'helmet' | 'goggles' | 'jacket' | 'pants' | 'mittens' | 'boots' | 'b
 declare const avatar: {
   W: number;
   H: number;
+  KEYS: Record<string, string>;
   PALETTE: Record<string, string>;
   LAYERS: Record<string, Layer>;
   ORDER: string[];

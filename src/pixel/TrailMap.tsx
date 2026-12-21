@@ -10,7 +10,7 @@ import { Sprite } from './PixelArt';
 
 export type Marker = { id: string; lat: number; lng: number; look: unknown; label: string; me?: boolean; stale?: boolean };
 
-const HEAD = art.LAYERS.head.rows;
+const HEAD = art.LAYERS.marker.rows;
 const HEAD_W = HEAD[0].length;
 
 /**

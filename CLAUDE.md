@@ -25,6 +25,7 @@ The pixel font is `brand/fonts/Silkscreen-Bold.ttf`, sized in multiples of 8px, 
 `avatar/avatar.js` is a plain script that works both as a browser global (`Avatar`) and as a CommonJS module.
 
 - Each layer is a pixel map: one string per row, one `PALETTE` key per character, `.` for transparent. Rows in a layer must be the same width. Badge and icon art in `src/pixel/sprites.ts` uses the same format.
+- The rider is 96x123. Its layers are generated from shapes by `node tools/make-avatar.mjs`: change the shapes there and rerun, never hand-edit the rows. Every material has five tones (`KEYS`, highlight to deep shadow) derived from the look's three shades. `LAYERS.marker` is the small hand-drawn head for map markers.
 - `ORDER` (snowboard) and `orderFor('ski')` are the draw order, back to front. `IDLE.frames` animates by giving a vertical offset per layer, so changing a layer's pixels or colors needs no animation changes.
 - A rider's look is color names only (`SHADES`, `SKINS`), stored in `profiles.avatar`. It can come from another user, so read it through `paletteFor`/`normalizeLook`.
 - The test checks row widths, palette keys, canvas bounds (including animation offsets) and that the head nod is exactly 2px.

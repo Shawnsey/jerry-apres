@@ -1,4 +1,4 @@
-import { Canvas, Group, Rect } from '@shopify/react-native-skia';
+import { Canvas, Group, Path } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { PixelRatio, View } from 'react-native';
 
@@ -6,13 +6,18 @@ import { pixelSize, runs } from './art';
 
 export type ArtLayer = { rows: string[]; x?: number; y?: number; dy?: number };
 
-/** Rects for one layer, in art pixels; the parent scales the whole drawing. */
+/** One path per color for a layer, in art pixels; the parent scales the whole drawing. */
 export function Sprite({ rows, palette, x = 0, y = 0 }: { rows: string[]; palette: Record<string, string>; x?: number; y?: number }) {
-  const list = useMemo(() => runs(rows), [rows]);
+  // A detailed avatar is thousands of runs, so draw them as ~60 paths rather than thousands of rects.
+  const paths = useMemo(() => {
+    const byKey: Record<string, string> = {};
+    for (const r of runs(rows)) byKey[r.key] = (byKey[r.key] ?? '') + `M${r.x} ${r.y}h${r.w}v1h${-r.w}Z`;
+    return Object.entries(byKey);
+  }, [rows]);
   return (
     <Group transform={[{ translateX: x }, { translateY: y }]}>
-      {list.map((r) => (
-        <Rect key={`${r.x},${r.y}`} x={r.x} y={r.y} width={r.w} height={1} color={palette[r.key]} antiAlias={false} />
+      {paths.map(([key, d]) => (
+        <Path key={key} path={d} color={palette[key]} antiAlias={false} />
       ))}
     </Group>
   );
