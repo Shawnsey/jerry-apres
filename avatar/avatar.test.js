@@ -18,5 +18,9 @@ assert.deepStrictEqual(A.paletteFor(null), A.PALETTE);
 const bad = { jacket: 'constructor', skin: '__proto__', helmet: 7, goggles: 'yellow' };
 assert.deepStrictEqual(A.normalizeLook(bad), { ...A.DEFAULT_LOOK, goggles: 'yellow' }, 'unknown choices fall back');
 assert.strictEqual(A.paletteFor({ jacket: 'purple' })[A.KEYS.jacket[2]], A.SHADES.purple[1]);
+for (const board of Object.keys(A.SHADES)) {
+  const p = A.paletteFor({ board });
+  [...A.KEYS.art].forEach((key, i) => assert.notStrictEqual(p[key], p[A.KEYS.board[i]], `graphic vanishes on a ${board} board`));
+}
 for (const rider of ['ski', 'snowboard']) for (const name of A.orderFor(rider)) assert.ok(A.LAYERS[name], name);
 console.log('avatar ok');

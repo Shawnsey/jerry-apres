@@ -57,7 +57,8 @@
     for (const part of Object.keys(DEFAULT_LOOK)) set(KEYS[part], (part === 'skin' ? SKINS : SHADES)[l[part]]);
     set(KEYS.frame, ['#3a3350', C.ink, '#140f1e']);
     set(KEYS.trim, SHADES.offWhite);
-    set(KEYS.art, SHADES.magenta);
+    // Same for the graphic on a magenta board or skis.
+    set(KEYS.art, SHADES[l.board === 'magenta' ? 'yellow' : 'magenta']);
     // The chest stripe has to stand out from a teal jacket.
     set(KEYS.stripe, SHADES[l.jacket === 'teal' ? 'yellow' : 'teal']);
     return out;
