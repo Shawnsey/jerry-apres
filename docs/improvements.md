@@ -36,11 +36,17 @@ Tick an item when its **Done when** checks pass, `npm run typecheck` and
   `select code_challenge_method from auth.flow_state order by created_at desc limit 1`
   returns `s256`; and both the emailed code and the emailed link sign you in.
 
+- [x] **Give skiers a second pole.** Both poles in the free hand
+  (`tools/make-avatar.mjs`).
+  **Done when:** a skier shows two poles on the emulator.
+
 ## Decide
 
 Each is done when the answer is written here. A "change it" answer adds a new
 item under Fix with its own **Done when**.
 
-- [ ] **Map markers:** they are still the small head, showing only helmet,
+- [x] **Map markers:** they are still the small head, showing only helmet,
   goggles and skin. Keep, or redraw to match the new riders?
-- [ ] **Ski poles:** skiers show only one. Intended?
+  **Answer (2026-12-21):** keep the head.
+- [x] **Ski poles:** skiers show only one. Intended?
+  **Answer (2026-12-21):** no, draw a second one (under Fix).

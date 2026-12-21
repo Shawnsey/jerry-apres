@@ -135,11 +135,14 @@ for (const x of [77, 87]) {
 skis.band(13, 15, 'board', 'trim').band(36, 39, 'board', 'art').band(96, 97, 'board', 'art');
 const skisLayer = skis.finish();
 
-const poles = new Layer()
-  .poly([[22, 62], [27, 62], [27, 67], [22, 67]], 'frame', { round: 0.6 })
-  .poly([[23, 78], [26, 78], [26, 116], [23, 116]], 'trim', { round: 0.9 })
-  .ellipse(24.5, 110, 5, 1.6, 'frame', { flat: 0.5 })
-  .finish();
+// Both poles in the free hand; the other one holds the skis.
+const poleLayer = new Layer();
+for (const x of [18, 23]) {
+  poleLayer.poly([[x, 62], [x + 3, 62], [x + 3, 67], [x, 67]], 'frame', { round: 0.6 })
+    .poly([[x, 78], [x + 3, 78], [x + 3, 116], [x, 116]], 'trim', { round: 0.9 })
+    .ellipse(x + 1.5, 110, 3, 1.6, 'frame', { flat: 0.5 });
+}
+const poles = poleLayer.finish();
 
 const body = new Layer()
   // Pants: waist, then two legs with a gap, cuffs over the boots.
@@ -204,5 +207,5 @@ const layers = { shadow, board, skis: skisLayer, poles, body, head };
 const text = Object.entries(layers).map(([name, l]) =>
   `    ${name}: { x: ${l.x}, y: ${l.y}, rows: [\n${l.rows.map((r) => `      '${r}',`).join('\n')}\n    ] },`).join('\n');
 const src = readFileSync(FILE, 'utf8');
-writeFileSync(FILE, src.replace(/(\/\/ <layers>\n)[\s\S]*?([ ]*\/\/ <\/layers>)/, `$1${text}\n$2`));
+writeFileSync(FILE, src.replace(/(\/\/ <layers>\r?\n)[\s\S]*?([ ]*\/\/ <\/layers>)/, `$1${text}\n$2`));
 console.log('wrote', Object.entries(layers).map(([n, l]) => `${n} ${l.rows[0].length}x${l.rows.length}`).join(', '));
