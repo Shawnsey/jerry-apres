@@ -17,6 +17,6 @@ assert.deepStrictEqual(A.paletteFor({}), A.PALETTE, 'the default look is the ori
 assert.deepStrictEqual(A.paletteFor(null), A.PALETTE);
 const bad = { jacket: 'constructor', skin: '__proto__', helmet: 7, goggles: 'yellow' };
 assert.deepStrictEqual(A.normalizeLook(bad), { ...A.DEFAULT_LOOK, goggles: 'yellow' }, 'unknown choices fall back');
-assert.strictEqual(A.paletteFor({ jacket: 'purple' }).J, A.SHADES.purple[1]);
+assert.strictEqual(A.paletteFor({ jacket: 'purple' })[A.KEYS.jacket[2]], A.SHADES.purple[1]);
 for (const rider of ['ski', 'snowboard']) for (const name of A.orderFor(rider)) assert.ok(A.LAYERS[name], name);
 console.log('avatar ok');
