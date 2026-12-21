@@ -25,6 +25,26 @@ npm run android             # development build on an emulator or phone
 - `node tools/seed-local.mjs <your email>` adds a few test friends.
 - Fake a position on the emulator: `adb emu geo fix -75.51364 40.82202`
   (longitude first) is the Valley Lodge at Blue Mountain.
+- To test automatic check-ins with the app in the background, open Google Maps
+  on the emulator, allow it precise location and resend the fix for a minute or
+  two. Otherwise the phone's location never updates and no geofence fires.
+
+On Windows, set the Android variables for the current PowerShell window (use
+your own JDK folder):
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\emulator;$env:Path"
+```
+
+To use the app without editing it, install a release build you already have
+(made with `npx expo run:android --variant release`) on a running emulator. It
+talks to whichever backend `.env.local` named when it was built.
+
+```powershell
+adb install -r android\app\build\outputs\apk\release\app-release.apk
+```
 
 ## Check it
 
