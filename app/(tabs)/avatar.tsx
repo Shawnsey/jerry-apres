@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import art from '../../avatar/avatar';
 import { saveProfile } from '../../src/lib/profile';
@@ -31,13 +31,22 @@ export default function AvatarScreen() {
     setBusy(false);
   };
 
+  // Short screens get a smaller rider so there is still room to pick colors.
+  const size = Math.min(240, useWindowDimensions().height * 0.3);
+
   return (
-    <Screen title="Your rider">
-      <View style={{ alignItems: 'center' }}>
-        <Avatar look={look} riderType={rider} size={240} animate label="Your rider" />
-      </View>
-      <Button label={changed ? 'Save' : 'Saved'} disabled={!changed} busy={busy} onPress={save} />
-      <ErrorNote error={error} />
+    <Screen
+      title="Your rider"
+      header={
+        <>
+          <View style={{ alignItems: 'center' }}>
+            <Avatar look={look} riderType={rider} size={size} animate label="Your rider" />
+          </View>
+          <Button label={changed ? 'Save' : 'Saved'} disabled={!changed} busy={busy} onPress={save} />
+          <ErrorNote error={error} />
+        </>
+      }
+    >
       <RiderPicker value={rider} onChange={setRider} />
       <LookPicker value={look} onChange={setLook} />
     </Screen>

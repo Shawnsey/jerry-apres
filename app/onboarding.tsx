@@ -1,6 +1,6 @@
 // First login: username, ski or snowboard, build the avatar (ADR-0001).
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import art from '../avatar/avatar';
 import { signOut } from '../src/lib/auth';
@@ -37,11 +37,17 @@ export default function Onboarding() {
   };
 
   const validName = USERNAME.test(username);
+  const size = Math.min(200, useWindowDimensions().height * 0.25);
   return (
-    <Screen title="Who's riding?" edges={['top', 'bottom', 'left', 'right']}>
-      <View style={{ alignItems: 'center' }}>
-        <Avatar look={look} riderType={rider} size={200} animate label="Your rider" />
-      </View>
+    <Screen
+      title="Who's riding?"
+      edges={['top', 'bottom', 'left', 'right']}
+      header={
+        <View style={{ alignItems: 'center' }}>
+          <Avatar look={look} riderType={rider} size={size} animate label="Your rider" />
+        </View>
+      }
+    >
       <Input label="Username (how friends find you)" value={username} onChangeText={(t) => setUsername(t.toLowerCase())}
         autoCapitalize="none" autoCorrect={false} maxLength={20} />
       {username && !validName ? <Txt kind="muted">3-20 characters: a-z, 0-9 and _.</Txt> : null}

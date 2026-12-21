@@ -1,8 +1,8 @@
 // The app's pixel-art building blocks.
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text,
+  ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text,
   TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -32,18 +32,30 @@ export function Txt({ kind = 'body', style, ...props }: TxtProps) {
   return <Text {...props} accessibilityRole={kind === 'title' || kind === 'heading' ? 'header' : props.accessibilityRole} style={[styles[kind], style]} />;
 }
 
-export function Screen({ title, children, onRefresh, refreshing = false, edges = ['top', 'left', 'right'] }: {
-  title?: string; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; edges?: ('top' | 'bottom' | 'left' | 'right')[];
+export function Screen({ title, header, children, onRefresh, refreshing = false, edges = ['top', 'left', 'right'] }: {
+  title?: string; header?: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; edges?: ('top' | 'bottom' | 'left' | 'right')[];
 }) {
+  const heading = title ? <Txt kind="title">{title}</Txt> : null;
+  // On short screens a pinned header would leave the field being typed in behind the keyboard.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', () => setTyping(true)),
+      Keyboard.addListener('keyboardDidHide', () => setTyping(false)),
+    ];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
   return (
     <SafeAreaView style={styles.screen} edges={edges}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        {/* A header stays put while the rest scrolls under it. */}
+        {header && !typing ? <View style={styles.header}>{heading}{header}</View> : null}
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.offWhite} />}
         >
-          {title ? <Txt kind="title">{title}</Txt> : null}
+          {header ? null : heading}
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -129,8 +141,9 @@ export function Choices<T extends string | number>({ label, value, options, onCh
               hitSlop={4}
             >
               {o.swatch ? (
-                <PixelBox fill={o.swatch} edge={on ? color.yellow : color.edge} padding={0}>
-                  <View style={styles.swatch}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
+                // Light frame over a dark inner ring, so selection shows on every swatch color.
+                <PixelBox fill={o.swatch} edge={on ? color.offWhite : color.edge} padding={0}>
+                  <View style={[styles.swatch, on && styles.swatchOn]}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
                 </PixelBox>
               ) : (
                 <PixelBox fill={on ? color.purple : color.surface} edge={on ? color.yellow : color.edge} padding={space(2)}>
@@ -187,6 +200,7 @@ const styles = StyleSheet.create({
   tall: { position: 'absolute', top: 0, bottom: 0, left: NOTCH, right: NOTCH },
   screen: { flex: 1, backgroundColor: color.ink },
   content: { padding: space(4), gap: space(4), paddingBottom: space(10) },
+  header: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2), gap: space(2) },
   title: { fontFamily: font.pixel, fontSize: 24, color: color.yellow },
   heading: { fontFamily: font.pixel, fontSize: 16, color: color.offWhite },
   body: { fontSize: 16, lineHeight: 22, color: color.offWhite },
@@ -198,6 +212,7 @@ const styles = StyleSheet.create({
   gap: { gap: space(2) },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   swatch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  swatchOn: { borderWidth: 3, borderColor: color.ink },
   tick: { fontSize: 20, color: color.ink, fontWeight: '900' },
   choice: { fontFamily: font.pixel, fontSize: 16, color: color.offWhite, minHeight: 24, paddingHorizontal: space(1) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
