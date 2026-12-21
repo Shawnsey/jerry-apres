@@ -5,10 +5,12 @@ import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text,
   TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EASE_OUT, useMotionReduced } from './motion';
+import art from '../../avatar/avatar';
+import { ButtonFrame, PRESS_SHIFT } from '../pixel/ButtonFrame';
+import { buttonPalette } from '../pixel/button';
+import { useMotionReduced } from './motion';
 import { color, font, space } from './theme';
 
 const NOTCH = 4;
@@ -64,10 +66,10 @@ export function Screen({ title, header, children, onRefresh, refreshing = false,
 }
 
 const BUTTONS = {
-  primary: { fill: color.yellow, edge: '#e0a800', text: color.ink },
-  secondary: { fill: color.purple, edge: '#9260f2', text: color.offWhite },
-  danger: { fill: color.magenta, edge: '#b8146a', text: color.ink },
-  quiet: { fill: color.surface, edge: color.edge, text: color.offWhite },
+  primary: { palette: buttonPalette(art.SHADES.yellow), text: color.ink },
+  secondary: { palette: buttonPalette(art.SHADES.purple), text: color.offWhite },
+  danger: { palette: buttonPalette(art.SHADES.magenta), text: color.ink },
+  quiet: { palette: buttonPalette(['#6c6784', '#3f385a', color.surface]), text: color.offWhite },
 };
 
 export function Button({ label, onPress, kind = 'primary', busy = false, disabled = false, style, accessibilityLabel }: {
@@ -78,6 +80,7 @@ export function Button({ label, onPress, kind = 'primary', busy = false, disable
   const reduced = useMotionReduced();
   const look = BUTTONS[kind];
   const off = busy || disabled;
+  const sunk = pressed && !reduced;
   return (
     <Pressable
       onPress={onPress}
@@ -89,23 +92,14 @@ export function Button({ label, onPress, kind = 'primary', busy = false, disable
       accessibilityState={{ disabled: off, busy }}
       style={style}
     >
-      <Animated.View
-        style={{
-          transform: [{ scale: pressed && !reduced ? 0.97 : 1 }],
-          opacity: disabled ? 0.5 : pressed && reduced ? 0.8 : 1,
-          transitionProperty: ['transform', 'opacity'],
-          transitionDuration: 120,
-          transitionTimingFunction: EASE_OUT,
-        }}
-      >
-        <PixelBox fill={look.fill} edge={look.edge} padding={space(2)}>
-          <View style={styles.buttonInner}>
-            {/* The label keeps its place while busy, so the button never changes size. */}
-            <Text style={[styles.buttonText, { color: look.text, opacity: busy ? 0 : 1 }]}>{label}</Text>
-            {busy ? <ActivityIndicator style={StyleSheet.absoluteFill} color={look.text} /> : null}
-          </View>
-        </PixelBox>
-      </Animated.View>
+      <View style={{ flexGrow: 1, opacity: disabled ? 0.5 : pressed && reduced ? 0.8 : 1 }}>
+        <ButtonFrame palette={look.palette} pressed={sunk} />
+        <View style={[styles.buttonInner, sunk && { transform: [{ translateY: PRESS_SHIFT }] }]}>
+          {/* The label keeps its place while busy, so the button never changes size. */}
+          <Text style={[styles.buttonText, { color: look.text, opacity: busy ? 0 : 1 }]}>{label}</Text>
+          {busy ? <ActivityIndicator style={StyleSheet.absoluteFill} color={look.text} /> : null}
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -206,7 +200,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 22, color: color.offWhite },
   muted: { fontSize: 14, lineHeight: 20, color: color.muted },
   error: { fontSize: 14, lineHeight: 20, color: color.offWhite },
-  buttonInner: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space(2) },
+  buttonInner: { minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space(5), paddingTop: space(2.5), paddingBottom: space(3.5) },
   buttonText: { fontFamily: font.pixel, fontSize: 16, textAlign: 'center' },
   input: { minHeight: 48, paddingHorizontal: space(3), color: color.offWhite, fontSize: 16 },
   gap: { gap: space(2) },

@@ -12,6 +12,7 @@ declare const avatar: {
   SKINS: Record<string, string[]>;
   DEFAULT_LOOK: Record<Part, string>;
   normalizeLook(look: unknown): Record<Part, string>;
+  tones(shades: string[]): string[];
   paletteFor(look: unknown): Record<string, string>;
   orderFor(riderType?: string): string[];
 };

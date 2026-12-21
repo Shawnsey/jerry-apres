@@ -1,5 +1,6 @@
 import art from '../../avatar/avatar';
 import { pixelSize, runs, stackTags } from '../pixel/art';
+import { PRESS, buttonPalette, buttonRows } from '../pixel/button';
 import { BADGE_ART, ICONS, LOCKED, PALETTE } from '../pixel/sprites';
 
 test.each(Object.entries(BADGE_ART))('badge %s is 16x16 and uses known colors', (_name, rows) => {
@@ -36,4 +37,18 @@ test('art pixels are a whole number of screen pixels', () => {
 test('name tags never cover each other', () => {
   const tags = stackTags([{ x: 0, y: 0 }, { x: 50, y: 4 }, { x: 60, y: 8 }, { x: 400, y: 0 }]);
   expect(tags.map((p) => p.y)).toEqual([0, 16, 32, 0]);
+});
+
+test.each([[180, 28], [40, 28], [120, 45]])('a %ix%i button frame fits and sinks when pressed', (w, h) => {
+  const palette = buttonPalette(art.SHADES.yellow);
+  for (const pressed of [false, true]) {
+    const rows = buttonRows(w, h, pressed);
+    expect(rows).toHaveLength(h);
+    for (const row of rows) {
+      expect(row).toHaveLength(w);
+      for (const c of row) if (c !== '.') expect(palette[c]).toBeTruthy();
+    }
+    expect(rows.findIndex((r) => /[^.]/.test(r))).toBe(pressed ? PRESS : 0);
+    expect(rows[h - 1]).toContain('z');
+  }
 });

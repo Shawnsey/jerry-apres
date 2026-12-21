@@ -521,7 +521,7 @@
   }
 
   const api = { W, H, KEYS, PALETTE, LAYERS, ORDER, IDLE, SHADES, SKINS, DEFAULT_LOOK,
-    normalizeLook, paletteFor, orderFor, drawAvatar };
+    normalizeLook, tones, paletteFor, orderFor, drawAvatar };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Avatar = api;
 })(this);
