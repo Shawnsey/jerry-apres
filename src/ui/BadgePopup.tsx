@@ -8,11 +8,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 
 import { dismiss, onBadges, pendingBadges, type Badge } from '../lib/badges';
 import { getDeviceSettings } from '../lib/deviceSettings';
+import art from '../../avatar/avatar';
 import { BADGE_ART, PALETTE } from '../pixel/sprites';
 import { PixelArt } from '../pixel/PixelArt';
 import { Button, PixelBox, Txt } from '.';
 import { useMotionReduced } from './motion';
-import { color, space } from './theme';
+import { space } from './theme';
 
 let jingle: ReturnType<typeof createAudioPlayer> | null = null;
 
@@ -53,7 +54,7 @@ export function BadgePopup() {
     <Modal transparent visible animationType="none" onRequestClose={() => dismiss(badge.id)} statusBarTranslucent>
       <View style={styles.backdrop}>
         <Animated.View style={[styles.card, card]}>
-          <PixelBox edge={color.yellow} padding={space(5)}>
+          <PixelBox shades={art.SHADES.yellow} padding={space(5)}>
             <View style={styles.content}>
               <Txt kind="title">New badge!</Txt>
               <PixelArt layers={[{ rows: BADGE_ART[badge.sprite] ?? BADGE_ART.star }]} palette={PALETTE} width={16} height={16} size={128} label={badge.name} />

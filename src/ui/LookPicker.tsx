@@ -26,10 +26,10 @@ export function LookPicker({ value, onChange }: { value: Look; onChange: (l: Loo
     <>
       {PARTS.map(([part, label]) => (
         <Choices key={part} label={label} value={value[part]} onChange={(v) => onChange({ ...value, [part]: v })}
-          options={Object.keys(art.SHADES).map((name) => ({ value: name, label: `${label} ${COLOR_NAMES[name]}`, swatch: art.SHADES[name][1] }))} />
+          options={Object.keys(art.SHADES).map((name) => ({ value: name, label: `${label} ${COLOR_NAMES[name]}`, swatch: art.SHADES[name] }))} />
       ))}
       <Choices label="Skin" value={value.skin} onChange={(v) => onChange({ ...value, skin: v })}
-        options={Object.keys(art.SKINS).map((name) => ({ value: name, label: `Skin ${SKIN_NAMES[name]}`, swatch: art.SKINS[name][0] }))} />
+        options={Object.keys(art.SKINS).map((name) => ({ value: name, label: `Skin ${SKIN_NAMES[name]}`, swatch: art.tones(art.SKINS[name]) }))} />
     </>
   );
 }
