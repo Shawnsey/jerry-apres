@@ -1,53 +1,13 @@
-// Badge art (16x16) and tab icons (12x12). Original pixel maps.
-import brand from '../../brand/colors';
+// Tab icons (12x12), original pixel maps, and the badge art (64x64) that
+// tools/make-badges.mjs draws into badges.json.
+import badges from './badges.json';
 
-export const PALETTE: Record<string, string> = {
-  K: brand.ink, M: brand.magenta, T: brand.teal, P: brand.purple, Y: brand.yellow,
-  B: brand.blue, W: brand.offWhite, N: '#8b5434', G: '#c9c3d9',
-};
-
+export const BADGE_SIZE = 64;
+/** Keyed by `badges.sprite`. */
+export const BADGE_ART: Record<string, string[]> = badges.art;
+export const PALETTE: Record<string, string> = badges.palette;
 /** Unearned badges: same shapes, no color. */
-export const LOCKED: Record<string, string> = {
-  K: '#14101f', M: '#5a5570', T: '#6c6784', P: '#484360', Y: '#7d7897', B: '#565170', W: '#8d88a6', N: '#3c3852', G: '#6c6784',
-};
-
-export const BADGE_ART: Record<string, string[]> = {
-  chair: [
-    '................', '.WWWWWWWWWWWWWW.', '................', '.......WW.......', '.......WW.......',
-    '.......WW.......', '...WWWWWWWWWW...', '...WM......MW...', '...WM......MW...', '...WMMMMMMMMW...',
-    '..WWWWWWWWWWWW..', '..WYYYYYYYYYYW..', '..WWWWWWWWWWWW..', '....WW....WW....', '....WTW...WTW...', '................',
-  ],
-  sun: [
-    '.......YY.......', '.......YY.......', '..YY........YY..', '..YY..KKKK..YY..', '.....KYYYYK.....',
-    '....KYYYYYYK....', 'YY.KYYWYYYYYK.YY', 'YY.KYWYYYYYYK.YY', '...KYYYYYYYYK...', '....KYYYYYYK....',
-    'KKKKKKKKKKKKKKKK', 'KMMMMMMMMMMMMMMK', 'KPPPPPPPPPPPPPPK', 'KBBBBBBBBBBBBBBK', 'KKKKKKKKKKKKKKKK', '................',
-  ],
-  star: [
-    '.......KK.......', '......KYYK......', '......KYYK......', '.....KYWYYK.....', 'KKKKKKYWYYKKKKKK',
-    'KYYYYYYYYYYYYYYK', '.KYYYYKYYKYYYYK.', '..KYYYKYYKYYYK..', '...KYYYYYYYYK...', '...KYYYYYYYYK...',
-    '..KYYYYYYYYYYK..', '..KYYYYKKYYYYK..', '.KYYYKK..KKYYYK.', '.KYKK......KKYK.', '.KK..........KK.', '................',
-  ],
-  pine: [
-    '.......KK.......', '......KWWK......', '.....KTTTTK.....', '....KTTWTTTK....', '...KKKTTTTKKK...',
-    '.....KTTTTK.....', '....KTTTWTTK....', '...KTWTTTTTTK...', '..KKKKTTTTKKKK..', '....KTTTTTTK....',
-    '...KTTTTWTTTK...', '..KTTWTTTTTTTK..', '.KKKKKKKKKKKKKK.', '.......NN.......', '.......NN.......', '.....KKKKKK.....',
-  ],
-  lodge: [
-    '................', '...........KK...', '.......KK..KK...', '......KMMKKKK...', '.....KMMMMKKK...',
-    '....KMMMMMMKK...', '...KMMMMMMMMK...', '..KMMMMMMMMMMK..', '.KKKKKKKKKKKKKK.', '..KNNNNNNNNNNK..',
-    '..KNYYNNNNYYNK..', '..KNYYNKKNYYNK..', '..KNNNNKKNNNNK..', '..KNNNNKKNNNNK..', 'WWKKKKKKKKKKKKWW', 'WWWWWWWWWWWWWWWW',
-  ],
-  peak: [
-    '................', '.......KMMM.....', '.......KMMM.....', '.......K........', '......KWK.......',
-    '.....KWWWK......', '....KWWWWWK.....', '....KWBWWBKKK...', '...KWBBBWBBKWK..', '..KBBBBBBBBKWWK.',
-    '..KBBBBBPBBBKBK.', '.KBBBBBPPPBBBKPK', '.KBBBBPPPPPBBBPK', 'KBBBPPPPPPPPPPPK', 'KKKKKKKKKKKKKKKK', '................',
-  ],
-  mug: [
-    '................', '...KKKKKKKK.....', '..KWWWKWWWWK....', '..KWWWWWWWWK....', '..KKKKKKKKKKKK..',
-    '..KYYYYYYYYKWWK.', '..KYWYYYYYYKK.WK', '..KYWYYYYYYKK.WK', '..KYWYYYYYYKK.WK', '..KYYYYYYYYKKWWK',
-    '..KYYYYYYYYKKKK.', '..KYYYYYYYYK....', '..KYYYYYYYYK....', '..KKKKKKKKKK....', '................', '................',
-  ],
-};
+export const LOCKED: Record<string, string> = badges.locked;
 
 export const ICONS: Record<string, string[]> = {
   map: [
