@@ -102,5 +102,7 @@ Run and lift data © OpenStreetMap contributors (ODbL).
   background location and geofences.
 - [ADR-0003: Location, geofence badges and trail maps](docs/adr/0003-location-geofences-and-trail-maps.md):
   server-checked check-ins and badges, friend tracking, pixel-art trail maps.
+- [ADR-0004: Letting users request a mountain](docs/adr/0004-mountain-requests.md):
+  proposed, not built. Two ways to turn a request into data, a map and badges.
 
 Architecture decisions live in [`docs/adr/`](docs/adr/), numbered in order.
