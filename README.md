@@ -87,7 +87,8 @@ npm run test:rls    # every access policy as owner, friend and stranger
 | `tools/maps/draw-basemap.mjs` | Draws the reference image for each trail map |
 | `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes control points |
 | `tools/maps/control-points.html` | Re-pick landmark points on a map by clicking |
-| `tools/make-icons.mjs`, `tools/make-sounds.mjs` | App icons and the two chiptunes |
+| `tools/make-logo.mjs`, `tools/make-icons.mjs` | The logo pixels in `brand/logo.js`, then the app icons drawn from them |
+| `tools/make-sounds.mjs` | The two chiptunes |
 
 Run and lift data © OpenStreetMap contributors (ODbL).
 
