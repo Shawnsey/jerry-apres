@@ -8,29 +8,33 @@
 
 A rider asks for a mountain that isn't in the app. We want a workflow that
 collects the data, draws the trail map and makes the badges, using Claude and
-possibly Higgsfield. No custom server: only Supabase, this repo and the
-accounts we already have.
+possibly Higgsfield. Ways 1 and 2 use only Supabase, this repo and hosted
+services. Way 3, added on 2026-12-24, looks at running our own backend for this
+feature.
 
 This is research. Nothing here is built.
 
 ## Short answer
 
-Both ways need the same groundwork first: **the app must read mountains from
+All three ways need the same groundwork first: **the app must read mountains from
 Supabase instead of from its own code**. After that:
 
-| | Way 1: Claude opens a pull request | Way 2: Supabase runs the steps |
-|---|---|---|
-| Who does the work | A Claude Code scheduled task, started by Supabase | Supabase Edge Functions calling the Claude and Higgsfield APIs |
-| How you approve | Merge the pull request | Set a request to `approved` in the Supabase dashboard |
-| Reuses today's scripts | As they are, with small edits | Parts are moved into Edge Functions |
-| New accounts | None | Claude API and Higgsfield API, both prepaid |
-| Cost per mountain | Claude plan usage plus about 1 to 3 Higgsfield credits | About $2 (estimate below) |
-| Main risk | The trigger is a research preview, tied to your own Claude account | Higgsfield's API may not offer the image model that drew our maps |
-| Good for | A few mountains a week | Many requests, no developer in the loop |
+| | Way 1: Claude opens a pull request | Way 2: Supabase runs the steps | Way 3: our own backend |
+|---|---|---|---|
+| Who does the work | A Claude Code scheduled task, started by Supabase | Supabase Edge Functions | A Node program we write, in a container we host |
+| How you publish | Merge the pull request | Approve a draft in the Supabase dashboard | Same as Way 2 |
+| Reuses today's scripts | As they are, with small edits | Parts are moved into Edge Functions | As they are, with small edits |
+| Time and memory limits | Not a concern | Tight: 2 seconds of processor time per run | Ours to set |
+| New accounts | None | Claude API, image API | Claude API, image API, a host |
+| Cost per mountain | Claude plan usage plus about 1 to 3 Higgsfield credits | About $2 (estimate) | About $2 (estimate), plus $0 to $7 a month for hosting |
+| What we look after | One saved prompt | Functions inside Supabase | A container, its deploys, secrets, logs and alerts |
+| Main risk | The trigger is a research preview, tied to your own Claude account | Squeezing the work into small steps | One more system that can break without anyone noticing |
+| Good for | A few mountains a week | Many requests, nothing outside Supabase | Many requests, full control |
 
-**Recommendation:** do the groundwork, then Way 1. Move to Way 2 only if
-accepted requests outgrow what you can review as pull requests. The database
-tables, the catalog and the app changes carry over.
+**Recommendation:** do the groundwork, then Way 1. If requests outgrow what you
+can review as pull requests, move to **Way 3 rather than Way 2**. The same scripts
+run in both 1 and 3, so little is thrown away, while Way 2 needs them split up to
+fit Supabase's limits. The tables, catalog and app changes carry over.
 
 ## What a mountain is made of
 
@@ -62,7 +66,7 @@ image, and that belongs in Supabase Storage.
   from map data, never from a model's memory.
 - **A person decides:** whether it goes live. Lodge areas especially need a look.
 
-## Groundwork both ways need
+## Groundwork every way needs
 
 ```mermaid
 flowchart LR
@@ -114,7 +118,7 @@ erDiagram
     bigint id PK
     text area_id FK "unique"
     text status
-    jsonb draft "Way 2 only"
+    jsonb draft "Ways 2 and 3"
     text error
   }
   mountain_votes {
@@ -299,18 +303,145 @@ list, because free projects pause after a quiet week and the worker would stop.
 
 **Limits and risks**
 
-- **The image model is unconfirmed.** Nano Banana 3 drew our maps from a
-  reference picture. Higgsfield's public API pages don't list it. Test this first:
-  without a model that follows a reference image, Way 2 needs another provider.
+- **The image model is unconfirmed on Higgsfield.** Nano Banana 3 drew our maps
+  from a reference picture, and Higgsfield's public API pages don't list it.
+  Google sells the same model directly (see Way 3), so that is the fallback.
 - **Processor time is tight.** Snapping a full-size 2496x1664 picture took about
   0.8 seconds on a cloud machine, against a limit of 2. An Edge Function may be slower,
   so drawing, snapping and badges must be separate steps.
 - There is no pull request, so no tests or history for each mountain. The checks below
   must run inside the function.
 
+## Way 3: our own backend
+
+We write the workflow as an ordinary Node program and host it ourselves. No
+2-second limit, no preview feature, and today's scripts can run in it with the same
+small edits as Way 1.
+
+### How much moves off Supabase
+
+| Shape | What it means | Verdict |
+|---|---|---|
+| **A. A worker behind Supabase** | Requests, votes and finished mountains stay in Supabase. Our program picks up accepted requests, does the work and hands back a draft | **Pick this one** |
+| B. A separate API with its own database | The app talks to two backends. Ours checks Supabase logins, stores requests and serves maps | Much more to build, for no gain today |
+
+B can't be fully separate anyway. `check_in` awards badges by looking up
+geofences in the same database, so every finished mountain has to land in
+Supabase. Moving that too would mean moving check-ins, badges and friends.
+
+Shape A also has no public address. The program calls out to Supabase; nothing
+calls in, so there is no API to secure against strangers.
+
+```mermaid
+flowchart LR
+  subgraph phone["Phone"]
+    App["App"]
+  end
+  subgraph supa["Supabase: front door and shelf"]
+    Req[("Requests and votes")]
+    Draft[("Drafts, private")]
+    Live[("Mountains, geofences,<br/>badges, maps")]
+  end
+  subgraph ours["Our backend: one container"]
+    W["Node worker<br/>runs hourly, exits when done"]
+    T["Existing scripts:<br/>import, base map, snap, badges"]
+    W --- T
+  end
+  App -- "request or vote" --> Req
+  W -- "take an accepted request" --> Req
+  W -- "facts, badge shapes, checks" --> C["Claude API"]
+  W -- "base map in, trail map out" --> I["Image API"]
+  W -- "runs, lifts, elevation" --> O["OpenSkiMap files"]
+  W -- "save result" --> Draft
+  Draft -- "you approve" --> Live
+  Live -- "download once" --> App
+```
+
+```mermaid
+sequenceDiagram
+  participant H as Hourly timer
+  participant W as Our worker
+  participant S as Supabase
+  participant A as Claude and image APIs
+  actor Y as You
+
+  H->>W: Start
+  W->>S: Claim one accepted request
+  alt nothing waiting
+    S-->>W: None
+    W->>W: Exit
+  else request claimed
+    S-->>W: Ski area id
+    loop each step not already saved
+      W->>A: Facts, map, badges or picture check
+      A-->>W: Result
+      W->>S: Save the step in the draft
+    end
+    W->>S: Mark as ready for review
+    S-->>Y: Push notification
+    Y->>S: Approve
+    S->>S: publish_mountain()
+  end
+```
+
+**How the pieces connect**
+
+- **Claiming is one database function.** It takes a request that is accepted, or
+  whose last attempt went quiet, so two runs can't build the same mountain and a
+  crash is picked up by the next run.
+- **Each finished step is saved,** so a retry doesn't pay for the same map twice.
+  Three failures mark the request `failed` and notify you.
+- **The worker gets its own narrow login,** allowed to claim requests, save drafts
+  and upload to the private bucket. It can't publish or read riders' data. The
+  service-role key would also work, but it opens every table, locations included.
+- **Badges** use the same fixed form as Way 2. Our program still never runs code
+  that Claude writes.
+- **Review and publishing** are the same as Way 2, including `publish_mountain()`.
+  A review web page would be nicer than the dashboard, but it needs its own login
+  and hosting, so leave it out at first.
+
+### The image model question goes away
+
+A backend can call any image service. Nano Banana 3, the model behind both
+current maps, is sold directly by Google at
+[about $0.05 per 2K image](https://aistudio.google.com/docs/models/gemini-nano-banana-3),
+with no free tier. It takes pictures as input, which our base map needs. Higgsfield
+becomes optional. Way 2 could use it as well.
+
+### Where to run it
+
+| Host | Fit | Monthly cost |
+|---|---|---|
+| **Google Cloud Run job** | Starts on a timer, runs, stops. [Up to 7 days a run](https://docs.cloud.google.com/run/docs/configuring/task-timeout) | About $0. Hourly checks use 45,000 of [240,000 free processor-seconds](https://cloud.google.com/run/pricing) |
+| Render, small instance | Simplest to set up. Always on, so it can react in seconds | [About $7](https://render.com/pricing) |
+| Vercel Workflows | Handles retries and waiting for us, but ties the code to Vercel and [5 minutes a function on the free plan](https://vercel.com/docs/plans/hobby) | [Free allowance](https://vercel.com/docs/workflows/pricing), then by use |
+| GitHub Actions, on a timer | No host at all, and free for this public repo. Logs are public, so it must never print a secret | $0 |
+
+Start on **Cloud Run**. It is a plain container, so moving to another host later
+means redeploying, not rewriting. Before setting up any host, the same program can
+run on a laptop to prove it works.
+
+**What to build:** the groundwork, the worker, the claim and publish functions,
+the worker's login and its policy tests, a Dockerfile, a deploy step, and an alert
+when a run fails.
+
+**Costs:** the same Claude and image costs as Way 2, about $2 a mountain, plus the
+hosting above. The larger cost is attention: updates, secrets and failed runs are
+ours to handle.
+
+**Limits and risks**
+
+- It reverses a standing decision. ADR-0001 and `CLAUDE.md` say Supabase is the
+  whole backend, with no custom server. Choosing Way 3 means changing that rule to
+  "except the mountain worker", so it doesn't become a second home for app logic.
+- It can stop without anyone noticing. The database should notify you when an
+  accepted request sits untouched for a day.
+- Secrets for Claude, the image service and Supabase live in one more place.
+- Hourly checks mean a build starts up to an hour after you accept it.
+
 ## Checks before a mountain goes live
 
-The same list for both ways. Any failure sends it back or to you.
+The same list for every way. Any failure sends it back or to you.
 
 - At least 4 control points, not in a line, and spread across the map.
 - The run and lift colors in the finished picture line up with the base map. Image
@@ -329,8 +460,8 @@ accurate, plainer map that costs nothing.
 - **Map data:** OpenStreetMap, under the ODbL. The credit on the map screen
   stays. [Its guidance](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline)
   treats our pictures as produced works, and says the underlying database must be
-  published too. Way 1 does that by keeping the data in this public repo; Way 2
-  needs a download.
+  published too. Way 1 does that by keeping the data in this public repo; Ways 2
+  and 3 need a download.
 - **Higgsfield images:** its [help page](https://higgsfield.ai/creator-hub/help-center/account-and-privacy/who-owns-my-generations-and-can-i-use-them-commercially)
   says commercial use is allowed and isn't tied to a plan. Read the terms
   themselves before launch.
@@ -365,7 +496,7 @@ now. Change the number of lodges for each mountain.
 
 ## Suggested order
 
-1. [ ] Decide: Way 1, Way 2, or neither for now.
+1. [ ] Decide: Way 1, 2 or 3, or none for now.
 2. [ ] Fix the two-mountain assumptions and move mountains, maps and badge art to Supabase.
 3. [ ] Add a third mountain by hand through the edited scripts. This shows how much
    of the work is really automatic.
@@ -379,5 +510,7 @@ now. Change the number of lodges for each mountain.
 - The size of today's OpenSkiMap files, and whether they include elevation in the form we need.
 - The scripts inside an Edge Function. Times above are from Node.
 - Whether Supabase's GitHub integration can upload Storage files by itself.
+- A container was not built or deployed. The Way 3 hosting costs are arithmetic
+  from published prices.
 
-Prices, limits and quotes were read on 2026-12-23.
+Prices, limits and quotes were read on 2026-12-23 and 2026-12-24.
