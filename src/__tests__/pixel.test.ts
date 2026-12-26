@@ -1,20 +1,7 @@
 import art from '../../avatar/avatar';
 import { pixelSize, runs, stackTags } from '../pixel/art';
 import { PRESS, buttonPalette, buttonRows } from '../pixel/button';
-import { BADGE_ART, BADGE_SIZE, ICONS, LOCKED, PALETTE } from '../pixel/sprites';
-
-test.each(Object.entries(BADGE_ART))('badge %s is 64x64 and uses known colors', (_name, rows) => {
-  expect(rows).toHaveLength(BADGE_SIZE);
-  for (const row of rows) {
-    expect(row).toHaveLength(BADGE_SIZE);
-    for (const c of row) if (c !== '.') expect(PALETTE[c] && LOCKED[c]).toBeTruthy();
-  }
-});
-
-test('every mountain has its own badge art', () => {
-  const spots = ['base', 'summit', 'apres'].flatMap((spot) => [`blue-${spot}`, `loon-${spot}`]);
-  expect(new Set(spots.map((id) => BADGE_ART[id].join())).size).toBe(spots.length);
-});
+import { ICONS } from '../pixel/sprites';
 
 test.each(Object.entries(ICONS))('icon %s is 12x12', (_name, rows) => {
   expect(rows).toHaveLength(12);

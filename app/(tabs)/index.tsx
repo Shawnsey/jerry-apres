@@ -3,17 +3,17 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { mountainOptions, useCatalog } from '../../src/lib/catalog';
 import { explainAlways } from '../../src/lib/explain';
 import { resortAt } from '../../src/lib/geo';
 import { checkInNow, getSharing, onSharingChange, PermissionDenied, startSharing, stopSharing, type CheckIn, type Sharing } from '../../src/lib/location';
 import { askForNotifications } from '../../src/lib/notifications';
-import { MOUNTAINS } from '../../src/lib/profile';
-import { friends, isStale, liveSpots, recentCheckIns, whereabouts, type Mountain } from '../../src/lib/riders';
+import { friends, isStale, liveSpots, recentCheckIns, whereabouts } from '../../src/lib/riders';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
-import { message, must, useLoad } from '../../src/lib/useLoad';
+import { message, useLoad } from '../../src/lib/useLoad';
 import { Avatar } from '../../src/pixel/Avatar';
-import { onMap, type MapId } from '../../src/pixel/maps';
+import { place } from '../../src/pixel/maps';
 import { TrailMap, type Marker } from '../../src/pixel/TrailMap';
 import { Button, Choices, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
 import { space } from '../../src/ui/theme';
@@ -45,7 +45,11 @@ function useSharing() {
 export default function MapScreen() {
   const { profile, preferences } = useSession();
   const me = profile!.id;
-  const [mapId, setMapId] = useState<MapId>((profile?.home_mountain as MapId) ?? 'blue');
+  const { mountains, maps } = useCatalog();
+  const [mapId, setMapId] = useState(profile?.home_mountain ?? null);
+  const region = maps.find((m) => m.id === 'region');
+  const mapped = mountains.filter((m) => maps.some((t) => t.id === m.id));
+  const map = maps.find((m) => m.id === mapId) ?? maps.find((m) => m.id === mapped[0]?.id) ?? maps[0];
   const [zoomed, setZoomed] = useState(false);
   const [minutes, setMinutes] = useState(preferences?.share_default_minutes ?? 120);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,10 +58,10 @@ export default function MapScreen() {
   const sharing = useSharing();
 
   const { data, error, loading, reload } = useLoad(async () => {
-    const [list, live, mountains] = await Promise.all([friends(), liveSpots(), must(supabase.from('mountains').select())]);
+    const [list, live] = await Promise.all([friends(), liveSpots()]);
     const accepted = list.filter((f) => f.status === 'accepted');
     const checkIns = accepted.length ? await recentCheckIns(accepted.map((f) => f.other_id)) : [];
-    return { accepted, live, checkIns, mountains: mountains as Mountain[], requests: list.filter((f) => f.status === 'pending' && f.incoming).length };
+    return { accepted, live, checkIns, requests: list.filter((f) => f.status === 'pending' && f.incoming).length };
   }, [me]);
 
   useEffect(() => {
@@ -103,7 +107,7 @@ export default function MapScreen() {
     for (const f of data.accepted) {
       const at = data.live.find((l) => l.user_id === f.other_id);
       // Riders at a resort are on its trail map; the rest only on the region map.
-      if (at && (mapId === 'region' || resortAt(at, data.mountains)?.id === mapId)) {
+      if (at && (map === region || resortAt(at, mountains)?.id === map.id)) {
         markers.push({ id: f.other_id, lat: at.lat, lng: at.lng, look: f.avatar, label: f.display_name, stale: isStale(at) });
       }
     }
@@ -112,9 +116,9 @@ export default function MapScreen() {
 
   return (
     <Screen title="Jerry Après" onRefresh={reload} refreshing={loading && Boolean(data)}>
-      <Choices label="Map" value={mapId} onChange={setMapId}
-        options={[...(MOUNTAINS as { value: MapId; label: string }[]), { value: 'region', label: 'Region' }]} />
-      <TrailMap id={mapId} markers={markers} zoomed={zoomed} />
+      <Choices label="Map" value={map.id} onChange={setMapId}
+        options={[...mountainOptions(mapped), ...(region ? [{ value: 'region', label: 'Region' }] : [])]} />
+      <TrailMap map={map} markers={markers} zoomed={zoomed} />
       <Button label={zoomed ? 'Zoom out' : 'Zoom in'} kind="quiet" onPress={() => setZoomed((z) => !z)} />
 
       <Button label="Check in" busy={busy === 'check'} onPress={checkIn} />
@@ -162,10 +166,10 @@ export default function MapScreen() {
                   {whereabouts({
                     live: data.live.find((l) => l.user_id === f.other_id),
                     checkIn: data.checkIns.find((c) => c.user_id === f.other_id),
-                    mountains: data.mountains,
+                    mountains,
                     me: mine,
                     units: (preferences?.units ?? 'imperial') as 'imperial' | 'metric',
-                    onRegion: (p) => onMap('region', p),
+                    onRegion: (p) => Boolean(region && place(region, p)),
                   })}
                 </Txt>
               </View>

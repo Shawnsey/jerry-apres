@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Badge } from '../lib/badges';
 import { PixelArt } from '../pixel/PixelArt';
-import { BADGE_ART, BADGE_SIZE, LOCKED, PALETTE } from '../pixel/sprites';
+import { BADGE_SIZE } from '../pixel/sprites';
 import { PixelBox, Txt } from '.';
 import { space } from './theme';
 
@@ -16,7 +16,7 @@ export function BadgeGrid({ badges, earned }: { badges: Badge[]; earned: Map<str
         return (
           <PixelBox key={b.id} style={styles.cell}>
             <View style={styles.content} accessible accessibilityLabel={`${b.name}. ${b.description} ${at ? `Earned ${when}` : 'Not earned yet'}`}>
-              <PixelArt layers={[{ rows: BADGE_ART[b.sprite] ?? BADGE_ART.star }]} palette={at ? PALETTE : LOCKED} width={BADGE_SIZE} height={BADGE_SIZE} size={96} label={b.name} />
+              {b.art ? <PixelArt layers={[{ rows: b.art.rows }]} palette={at ? b.art.palette : b.art.locked} width={BADGE_SIZE} height={BADGE_SIZE} size={96} label={b.name} /> : null}
               <Txt kind="heading" style={styles.center}>{b.name}</Txt>
               <Txt kind="muted" style={styles.center}>{b.description}</Txt>
               <Txt kind="muted">{when}</Txt>

@@ -1,4 +1,5 @@
 // Friends and what they are up to, as one list the screens share.
+import type { Mountain } from './catalog';
 import { ago, formatDistance, distanceMeters, resortAt, STALE_MS, type LatLng, type Units } from './geo';
 import { supabase } from './supabase';
 import { must } from './useLoad';
@@ -6,7 +7,6 @@ import { must } from './useLoad';
 export type Friend = { other_id: string; username: string; display_name: string; rider_type: string; avatar: unknown; status: string; incoming: boolean };
 export type Live = { user_id: string; lat: number; lng: number; updated_at: string; expires_at: string };
 export type CheckInRow = { user_id: string; created_at: string; geofences: { name: string } | null; mountains: { name: string } | null };
-export type Mountain = { id: string; name: string; lat: number; lng: number };
 
 export const friends = () => must(supabase.rpc('my_friends')) as Promise<Friend[]>;
 
