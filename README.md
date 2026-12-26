@@ -59,12 +59,16 @@ npm run test:rls    # every access policy as owner, friend and stranger
 1. **Database.** The Supabase GitHub integration applies `supabase/migrations/`
    when this is merged to `main`. To do it by hand:
    `npx supabase link --project-ref <ref>` then `npx supabase db push`.
-2. **Email codes and redirect URLs.** `npx supabase config push` sends the
+2. **Map pictures.** `supabase/maps/` goes in the public `maps` storage bucket.
+   If a map says its picture didn't load after a merge, upload them by hand:
+   `npx supabase link --project-ref <ref>` then `npx supabase seed buckets --remote`.
+   Do this before installing an app build that needs them.
+3. **Email codes and redirect URLs.** `npx supabase config push` sends the
    `auth` block of `supabase/config.toml`. Without it, emails carry only a link.
    The built-in mail service is heavily rate limited: add your own SMTP before
    real users.
-3. **Push function.** `npx supabase functions deploy notify-sharing`.
-4. **App keys.** Put the project URL and anon key (Dashboard > Project Settings >
+4. **Push function.** `npx supabase functions deploy notify-sharing`.
+5. **App keys.** Put the project URL and anon key (Dashboard > Project Settings >
    API) in `.env.local`. Never the service role key.
 
 ## Set up by hand before launch
@@ -85,7 +89,8 @@ npm run test:rls    # every access policy as owner, friend and stranger
 | --- | --- |
 | `tools/import-openskimap.mjs` | Rebuilds run and lift data for the two resorts |
 | `tools/maps/draw-basemap.mjs` | Draws the reference image for each trail map |
-| `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes control points |
+| `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes the map pictures and the migration with their control points |
+| `tools/make-badges.mjs` | Draws the badges and writes the migration that stores them |
 | `tools/maps/control-points.html` | Re-pick landmark points on a map by clicking |
 | `tools/make-logo.mjs`, `tools/make-icons.mjs` | The logo pixels in `brand/logo.js`, then the app icons drawn from them |
 | `tools/make-sounds.mjs` | The two chiptunes |

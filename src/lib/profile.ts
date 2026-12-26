@@ -12,8 +12,3 @@ export async function savePreferences(id: string, patch: Database['public']['Tab
   const { error } = await supabase.from('preferences').update(patch).eq('user_id', id);
   if (error) throw error;
 }
-
-export const MOUNTAINS = [
-  { value: 'blue', label: 'Blue Mountain' },
-  { value: 'loon', label: 'Loon' },
-];

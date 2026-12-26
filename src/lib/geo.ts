@@ -50,11 +50,8 @@ export function projector(points: ControlPoint[]): (p: LatLng) => { x: number; y
   });
 }
 
-/** How far from a resort's centre still counts as being there. */
-export const RESORT_RADIUS_M = 3000;
-
-export function resortAt<T extends LatLng>(point: LatLng, resorts: T[]): T | null {
-  return resorts.find((r) => distanceMeters(point, r) <= RESORT_RADIUS_M) ?? null;
+export function resortAt<T extends LatLng & { radius_m: number }>(point: LatLng, resorts: T[]): T | null {
+  return resorts.find((r) => distanceMeters(point, r) <= r.radius_m) ?? null;
 }
 
 export function ago(iso: string, now = Date.now()): string {

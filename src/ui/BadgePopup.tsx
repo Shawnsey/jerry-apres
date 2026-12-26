@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { dismiss, onBadges, pendingBadges, type Badge } from '../lib/badges';
 import { getDeviceSettings } from '../lib/deviceSettings';
 import art from '../../avatar/avatar';
-import { BADGE_ART, BADGE_SIZE, PALETTE } from '../pixel/sprites';
+import { BADGE_SIZE } from '../pixel/sprites';
 import { PixelArt } from '../pixel/PixelArt';
 import { Button, PixelBox, Txt } from '.';
 import { useMotionReduced } from './motion';
@@ -57,7 +57,7 @@ export function BadgePopup() {
           <PixelBox shades={art.SHADES.yellow} padding={space(5)}>
             <View style={styles.content}>
               <Txt kind="title">New badge!</Txt>
-              <PixelArt layers={[{ rows: BADGE_ART[badge.sprite] ?? BADGE_ART.star }]} palette={PALETTE} width={BADGE_SIZE} height={BADGE_SIZE} size={192} label={badge.name} />
+              {badge.art ? <PixelArt layers={[{ rows: badge.art.rows }]} palette={badge.art.palette} width={BADGE_SIZE} height={BADGE_SIZE} size={192} label={badge.name} /> : null}
               <Txt kind="heading" style={styles.center}>{badge.name}</Txt>
               <Txt style={styles.center}>{badge.description}</Txt>
               <Button label={queue.length > 1 ? `Next (${queue.length - 1})` : 'Nice!'} onPress={() => dismiss(badge.id)} style={styles.button} />
