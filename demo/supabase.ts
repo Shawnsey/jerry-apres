@@ -4,6 +4,7 @@
 // the migrations; the real rules are tested by npm run test:rls.
 import './clock';
 import type { Badge } from '../src/lib/badges';
+import { distanceMeters, type LatLng } from '../src/lib/geo';
 import type { Gear, Pack } from '../src/lib/gear';
 import type { TrailMapRow } from '../src/pixel/maps';
 import badgeArt from './badges.json';
@@ -148,13 +149,15 @@ const other = (f: Row) => (f.requester_id === ME ? f.addressee_id : f.requester_
 const isFriend = (id: string) => db.friendships.some((f) => f.status === 'accepted' && other(f) === id);
 const isPublic = (id: string) => id === 'jo' || db.preferences.some((p) => p.user_id === id && p.profile_public);
 
+const RESERVED = /^(admin|administrator|support|help|staff|moderator|mod|official|security|system|root|jerryapres.*|jerry_apres.*)$/;
+
 /** Whose rows you may read. */
 const VISIBLE: Record<string, (r: Row) => boolean> = {
   packs: started,
   gear: (r) => packs.some((p) => p.id === r.pack_id && started(p)),
   profiles: (r) => r.id === ME || isFriend(r.id) || isPublic(r.id),
   user_badges: (r) => r.user_id === ME || isFriend(r.user_id) || isPublic(r.user_id),
-  check_ins: (r) => r.user_id === ME || isFriend(r.user_id),
+  check_ins: (r) => r.user_id === ME || (isFriend(r.user_id) && Date.parse(r.created_at) > Date.now() - 30 * DAY),
   live_locations: (r) => r.user_id === ME || isFriend(r.user_id),
   user_packs: (r) => r.user_id === ME,
   user_gear: (r) => r.user_id === ME || isFriend(r.user_id),
@@ -243,6 +246,7 @@ class Query implements PromiseLike<{ data: any; error: any }> {
 
   update(patch: Row) {
     this.change = (rows) => {
+      if (this.table === 'profiles' && RESERVED.test(patch.username)) throw fail('username_not_reserved');
       if (this.table === 'profiles' && db.profiles.some((p) => p.username === patch.username && !rows.includes(p))) throw fail('taken', '23505');
       rows.forEach((r) => Object.assign(r, patch));
       if (this.table === 'profiles') rows.forEach(keepOwnedGear);
@@ -271,7 +275,9 @@ class Query implements PromiseLike<{ data: any; error: any }> {
   }
   upsert(row: Row) {
     this.change = () => {
-      const added = { ...row, updated_at: at(0) };
+      const added: Row = { ...row, updated_at: at(0) };
+      // Trigger guard_live_location: exact on a mountain, about 11 km anywhere else.
+      if (!mountains.some((m) => distanceMeters(m, added as LatLng) <= m.radius_m)) Object.assign(added, { lat: +row.lat.toFixed(1), lng: +row.lng.toFixed(1) });
       db[this.table] = [...db[this.table].filter((r) => r.user_id !== row.user_id), added];
       return [added];
     };

@@ -1,6 +1,6 @@
 // Every policy as owner, friend and stranger, against the local stack
 // (`npx supabase start`). Run with `npm run test:rls`.
-const { execSync } = require('node:child_process');
+const { execFileSync, execSync } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
 const { PNG } = require('pngjs');
 
@@ -18,15 +18,23 @@ const LOON_SUMMIT = { p_lat: 44.03771, p_lng: -71.62817 };
 const here = (spot, extra) => ({ ...spot, p_accuracy: 10, ...extra });
 const soon = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-async function rider(name) {
-  const email = `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.local`;
-  const password = 'local-test-only-password';
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+/** A client signed in the way the app does it, with an emailed one-time code. */
+async function signIn(email) {
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   if (error) throw error;
   const db = createClient(env.API_URL, env.ANON_KEY, opts);
-  const signIn = await db.auth.signInWithPassword({ email, password });
-  if (signIn.error) throw signIn.error;
-  return { id: data.user.id, db, username: `${name}_${data.user.id.slice(0, 8)}` };
+  const { error: refusedCode } = await db.auth.verifyOtp({ type: 'email', token_hash: data.properties.hashed_token });
+  if (refusedCode) throw refusedCode;
+  return db;
+}
+
+const sql = (query) => execFileSync('docker', ['exec', 'supabase_db_jerry-apres', 'psql', '-U', 'postgres', '-Atc', query]).toString().trim();
+
+async function rider(name) {
+  const email = `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@test.local`;
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  return { id: data.user.id, email, db: await signIn(email), username: `${name}_${data.user.id.slice(0, 8)}` };
 }
 
 /** Rows returned, or [] when the database refused. */
@@ -51,12 +59,49 @@ afterAll(async () => {
 });
 
 describe('sign-in', () => {
-  test('a password signup gets no session for an email it has not proven', async () => {
+  const password = 'local-test-only-password';
+  const byPassword = (email) => anon.auth.signInWithPassword({ email, password });
+
+  test('a password set before the owner first logs in never works', async () => {
     const email = `claim-${Date.now()}@test.local`;
-    const { data, error } = await anon.auth.signUp({ email, password: 'local-test-only-password' });
+    const { data, error } = await anon.auth.signUp({ email, password });
     expect(error).toBeNull();
     expect(data.session).toBeNull();
+    await refused(byPassword(email));
+    // The owner's mail app opens the link, then they log in with a code.
+    await admin.auth.admin.updateUserById(data.user.id, { email_confirm: true });
+    await signIn(email);
+    await refused(byPassword(email));
     await admin.auth.admin.deleteUser(data.user.id);
+  });
+
+  test('a borrowed phone cannot leave a password behind', async () => {
+    const victim = await rider('borrowed');
+    await victim.db.auth.updateUser({ password });
+    await refused(byPassword(victim.email));
+    expect(sql(`select count(*) from auth.users where encrypted_password is not null`)).toBe('0');
+    await refused(victim.db.auth.updateUser({ email: `thief-${Date.now()}@test.local` }));
+    await refused(victim.db.auth.updateUser({ phone: '+15555550123' }));
+    await refused(victim.db.auth.updateUser({ data: { junk: Array.from({ length: 2000 }, () => Math.random()) } }));
+    await admin.auth.admin.deleteUser(victim.id);
+  });
+});
+
+describe('closed by default', () => {
+  test('every public table has RLS and nobody signed out can use a table or function', () => {
+    expect(sql(`select string_agg(relname, ',') from pg_class where relnamespace = 'public'::regnamespace
+      and relkind in ('r','p') and not relrowsecurity`)).toBe('');
+    expect(sql(`select string_agg(relname, ',') from pg_class where relnamespace = 'public'::regnamespace
+      and relkind in ('r','p','v','m') and has_table_privilege('anon', oid, 'select,insert,update,delete')`)).toBe('');
+    expect(sql(`select string_agg(proname, ',') from pg_proc where pronamespace = 'public'::regnamespace
+      and has_function_privilege('anon', oid, 'execute')`)).toBe('');
+  });
+
+  test('a new table or function starts without grants', () => {
+    expect(sql(`begin; create table public.zz (id int); create function public.zz_f() returns int language sql as 'select 1';
+      select has_table_privilege('authenticated', 'public.zz', 'select'), has_table_privilege('anon', 'public.zz', 'insert'),
+        has_function_privilege('authenticated', 'public.zz_f()', 'execute'), has_function_privilege('anon', 'public.zz_f()', 'execute');
+      rollback;`)).toContain('f|f|f|f');
   });
 });
 
@@ -240,6 +285,15 @@ describe('check-ins and badges', () => {
     }
   });
 
+  test('friends see 30 days of check-ins, the owner sees them all', async () => {
+    const [oldest] = await rows(owner.db.from('check_ins').select().order('created_at').limit(1));
+    await admin.from('check_ins').update({ created_at: soon(-31 * 24 * 60) }).eq('id', oldest.id);
+    const seen = async (db) => (await rows(db.from('check_ins').select().eq('id', oldest.id))).length;
+    expect(await seen(owner.db)).toBe(1);
+    expect(await seen(friend.db)).toBe(0);
+    await admin.from('check_ins').update({ created_at: oldest.created_at }).eq('id', oldest.id);
+  });
+
   test('nearest_geofences returns circles, closest first, under the iPhone cap', async () => {
     const spots = await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 50 }));
     expect(spots).toHaveLength(6);
@@ -293,11 +347,12 @@ describe('live locations', () => {
   const point = (u, extra) => ({ user_id: u.id, lat: 40.815, lng: -75.515, expires_at: soon(60), ...extra });
   const seenBy = async (db) => (await rows(db.from('live_locations').select().eq('user_id', owner.id))).length;
 
-  test('only you can create or move your spot, for at most 8 hours', async () => {
+  test('only you can create or move your spot, and it needs renewing within 30 minutes', async () => {
     await refused(friend.db.from('live_locations').insert(point(owner)));
-    await refused(owner.db.from('live_locations').insert(point(owner, { expires_at: soon(600) })));
     expect((await owner.db.from('live_locations').upsert(point(owner))).error).toBeNull();
-    expect((await owner.db.from('live_locations').upsert(point(owner, { lat: 40.816 }))).error).toBeNull();
+    expect((await owner.db.from('live_locations').upsert(point(owner, { lat: 40.816, expires_at: soon(600) }))).error).toBeNull();
+    const [{ expires_at }] = await rows(owner.db.from('live_locations').select());
+    expect(Date.parse(expires_at)).toBeLessThan(Date.parse(soon(31)));
   });
 
   test('friends read it, strangers do not', async () => {
@@ -313,14 +368,30 @@ describe('live locations', () => {
     expect((await rows(friend.db.from('live_locations').select()))[0].lat).toBe(40.816);
   });
 
+  test('off the mountain only a rough area is stored, never one that looks like a resort', async () => {
+    const stored = async (lat, lng) => {
+      await owner.db.from('live_locations').upsert(point(owner, { lat, lng }));
+      const [spot] = await rows(friend.db.from('live_locations').select('lat, lng').eq('user_id', owner.id));
+      return [spot.lat, spot.lng];
+    };
+    expect(await stored(40.6023456, -75.4712345)).toEqual([40.6, -75.5]);
+    // 40.8, -75.5 would be inside Blue Mountain's radius.
+    expect(await stored(40.7612345, -75.4612345)).toEqual([40.9, -75.5]);
+    // A home beside the resort: in its radius, but not in the ski area.
+    expect(await stored(40.8365, -75.515)).toEqual([40.9, -75.5]);
+    expect(await stored(40.816, -75.515)).toEqual([40.816, -75.515]);
+  });
+
   test('realtime reaches the friend and not the stranger', async () => {
     const heard = { friend: 0, stranger: 0 };
+    const deletes = { friend: 0, stranger: 0 };
     const channels = await Promise.all(Object.keys(heard).map(async (who) => {
       const u = who === 'friend' ? friend : stranger;
       await u.db.realtime.setAuth((await u.db.auth.getSession()).data.session.access_token);
       return new Promise((resolve, reject) => {
         const channel = u.db.channel(`t-${who}`).on('postgres_changes',
           { event: 'UPDATE', schema: 'public', table: 'live_locations' }, () => { heard[who]++; })
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_locations' }, () => { deletes[who]++; })
           .subscribe((s) => { if (s === 'SUBSCRIBED') resolve([u, channel]); if (s === 'CHANNEL_ERROR') reject(new Error(s)); });
       });
     }));
@@ -329,10 +400,14 @@ describe('live locations', () => {
       await new Promise((r) => setTimeout(r, 1000));
       await owner.db.from('live_locations').upsert(point(owner, { lat: 40.8161 + i / 1e5 }));
     }
+    await owner.db.from('live_locations').delete().eq('user_id', owner.id);
     await new Promise((r) => setTimeout(r, 1500));
+    await owner.db.from('live_locations').upsert(point(owner));
     for (const [u, channel] of channels) await u.db.removeChannel(channel);
     expect(heard.friend).toBeGreaterThan(0);
     expect(heard.stranger).toBe(0);
+    // Realtime does not check RLS on DELETE, so it must not send any.
+    expect(deletes).toEqual({ friend: 0, stranger: 0 });
   }, 60_000);
 
   test('an expired spot is invisible to friends even before cleanup', async () => {
@@ -354,6 +429,10 @@ describe('push', () => {
     expect(await rows(owner.db.from('push_tokens').select())).toHaveLength(0);
     await refused(owner.db.from('push_tokens').insert({ token: 'x', user_id: owner.id }));
     await refused(owner.db.from('push_state').select());
+    await refused(friend.db.rpc('register_push_token', { p_token: 'junk' }));
+    for (let i = 0; i < 7; i++) await friend.db.rpc('register_push_token', { p_token: `ExponentPushToken[t${i}]` });
+    expect((await rows(friend.db.from('push_tokens').select())).map((t) => t.token).sort())
+      .toEqual([2, 3, 4, 5, 6].map((i) => `ExponentPushToken[t${i}]`));
     await friend.db.from('push_tokens').delete().eq('user_id', friend.id);
   });
 
@@ -512,6 +591,12 @@ describe('blocking and deletion', () => {
     expect(await rows(friend.db.rpc('my_friends'))).toHaveLength(0);
     expect(await rows(friend.db.rpc('find_rider', { p_username: owner.username }))).toHaveLength(0);
     expect(await rows(friend.db.from('profiles').select().eq('id', owner.id))).toHaveLength(0);
+    // Nor are they told, or let in through a public profile.
+    expect(await rows(friend.db.from('friendships').select())).toHaveLength(0);
+    await owner.db.from('preferences').update({ profile_public: true }).eq('user_id', owner.id);
+    expect(await rows(friend.db.from('profiles').select().eq('id', owner.id))).toHaveLength(0);
+    expect(await rows(friend.db.from('user_badges').select().eq('user_id', owner.id))).toHaveLength(0);
+    await owner.db.from('preferences').update({ profile_public: false }).eq('user_id', owner.id);
     // Blocking back must not turn their block into one they can remove.
     await friend.db.rpc('block_rider', { p_id: owner.id });
     expect((await rows(owner.db.rpc('my_friends')))[0]).toMatchObject({ status: 'blocked', incoming: true });
@@ -526,6 +611,49 @@ describe('blocking and deletion', () => {
     expect(await rows(snoop.db.from('live_locations').select().eq('user_id', victim.id))).toHaveLength(0);
     expect(await rows(snoop.db.from('profiles').select().eq('id', victim.id))).toHaveLength(0);
     await Promise.all([victim, snoop].map((u) => admin.auth.admin.deleteUser(u.id)));
+  });
+
+  test('blocking first does not cancel the other side\'s block', async () => {
+    const [victim, stalker] = await Promise.all(['victim', 'stalker'].map(rider));
+    await stalker.db.rpc('block_rider', { p_id: victim.id });
+    await victim.db.rpc('block_rider', { p_id: stalker.id });
+    await stalker.db.from('friendships').delete().eq('addressee_id', stalker.id);
+    await refused(stalker.db.from('friendships').insert({ requester_id: stalker.id, addressee_id: victim.id }));
+    expect(await rows(victim.db.rpc('my_friends'))).toMatchObject([{ other_id: stalker.id, status: 'blocked' }]);
+    await Promise.all([victim, stalker].map((u) => admin.auth.admin.deleteUser(u.id)));
+  });
+
+  test('an ignored request looks pending, cannot be repeated, and can still be accepted', async () => {
+    const [popular, pest] = await Promise.all(['popular', 'pest'].map(rider));
+    const ask = () => pest.db.from('friendships').insert({ requester_id: pest.id, addressee_id: popular.id });
+    const answer = (status) => popular.db.from('friendships').update({ status }).eq('requester_id', pest.id);
+    expect((await ask()).error).toBeNull();
+    expect((await answer('ignored')).error).toBeNull();
+    expect((await rows(pest.db.rpc('my_friends')))[0].status).toBe('pending');
+    await pest.db.from('friendships').delete().eq('requester_id', pest.id);
+    await refused(ask());
+    expect((await answer('accepted')).error).toBeNull();
+    expect((await rows(pest.db.rpc('my_friends')))[0].status).toBe('accepted');
+    await Promise.all([popular, pest].map((u) => admin.auth.admin.deleteUser(u.id)));
+  });
+
+  test('at most 50 requests can wait for an answer', async () => {
+    const spammer = await rider('spammer');
+    const targets = sql(`with u as (insert into auth.users (id, email) select gen_random_uuid(), 'target' || n || '@spam.local'
+      from generate_series(1, 51) n returning id) select id from u`).split('\n').filter((l) => l.length === 36);
+    const ask = (ids) => spammer.db.from('friendships').insert(ids.map((id) => ({ requester_id: spammer.id, addressee_id: id })));
+    await refused(ask(targets)); // all 51 at once
+    expect((await ask(targets.slice(0, 50))).error).toBeNull();
+    await refused(ask([targets[50]]));
+    sql(`delete from auth.users where email like 'target%@spam.local'`);
+    await admin.auth.admin.deleteUser(spammer.id);
+  });
+
+  test('names are readable and reserved usernames stay free', async () => {
+    const set = (patch) => stranger.db.from('profiles').update(patch).eq('id', stranger.id);
+    for (const bad of ['\u202Eevil', 'You are\nbanned', '\u3164', ' ', '\u200D', `a${'\u0301'.repeat(9)}`]) await refused(set({ display_name: bad }));
+    for (const good of ['Aleksandra Wiśniewska', '👩‍🚀 Jo', 'علی', '雪', 'Jo!']) expect((await set({ display_name: good })).error).toBeNull();
+    for (const bad of ['admin', 'support', 'jerryapres_team']) await refused(set({ username: bad }));
   });
 
   test('delete_account removes the user and everything hanging off them', async () => {

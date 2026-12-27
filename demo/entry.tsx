@@ -36,7 +36,7 @@ function DemoBar() {
     supabase.auth.onAuthStateChange((_event, next) => setSignedIn(Boolean(next)));
   }, []);
 
-  if (!signedIn) return <aside className="bar"><p>Test version. Make up any email and any 6-digit code. Nothing is sent.</p></aside>;
+  if (!signedIn) return <aside className="bar"><p>Test version. Make up any email and any 8-digit code. Nothing is sent.</p></aside>;
   return (
     <aside className="bar">
       <label htmlFor="place">Pretend you&apos;re at</label>

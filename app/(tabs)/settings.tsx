@@ -95,6 +95,7 @@ export default function Settings() {
 
       <Txt kind="heading">Account</Txt>
       <Button label="Privacy policy" kind="quiet" onPress={() => router.push('/privacy')} />
+      <Txt kind="muted">Logging out logs out all your phones.</Txt>
       <Button label="Log out" kind="secondary" busy={busy === 'out'} onPress={() => run('out', () => signOut(pushToken))} />
       <Button label="Delete my account" kind="danger" busy={busy === 'delete'} onPress={remove} />
       <Txt kind="muted">Run and lift data © OpenStreetMap contributors.</Txt>

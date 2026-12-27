@@ -72,8 +72,8 @@ npm run test:rls    # every access policy as owner, friend and stranger
    Do this before installing an app build that needs them.
 3. **Email codes and redirect URLs.** `npx supabase config push` sends the
    `auth` block of `supabase/config.toml`. Without it, emails carry only a link.
-   The built-in mail service is heavily rate limited: add your own SMTP before
-   real users.
+   Check afterwards in Dashboard > Authentication that
+   phone, anonymous and passkey sign-in, MFA and manual linking are off.
 4. **Push function.** `npx supabase functions deploy notify-sharing`.
 5. **App keys.** Put the project URL and anon key (Dashboard > Project Settings >
    API) in `.env.local`. Never the service role key.
@@ -85,10 +85,11 @@ npm run test:rls    # every access policy as owner, friend and stranger
 | Google provider in Supabase (Google Cloud OAuth client) | "Sign in with Google" | The button stays hidden |
 | Apple provider (needs the $99/yr account) | Required by the App Store if Google is offered | The button stays hidden |
 | `npx eas init`, plus FCM credentials for Android | "A friend started sharing" pushes | Badge notifications still work; friend pushes don't |
+| Your own SMTP server, with a raised email rate limit, plus captcha (Dashboard > Authentication; the sign-in screen then has to send its token) | The built-in mail limit is shared by everyone, so one script asking for codes can lock all riders out | Fine for testing only |
 | Supabase Pro | Free projects pause after a quiet week | |
 | Walk the geofences on both mountains | They are drawn from map data, not yet checked on site | Some check-ins may miss |
 | Check Higgsfield's terms for commercial use | The trail maps are generated art | |
-| Legal review of the privacy text (`app/privacy.tsx`) and store location declarations | Background location is reviewed by Apple and Google | |
+| Legal review of the privacy text (`app/privacy.tsx`), whether to keep a record of the 13+ answer, and store location declarations | Background location is reviewed by Apple and Google | |
 
 ## Tools
 
@@ -108,6 +109,7 @@ Run and lift data © OpenStreetMap contributors (ODbL).
 
 ## Docs
 
+- [Security review](docs/security-review.md): what was attacked, fixed and accepted.
 - [ADR-0001: Login, user info and preferences](docs/adr/0001-login-and-user-data.md):
   Supabase for auth and data, passwordless login, the data model, who can see
   what, and how live location sharing stays private.

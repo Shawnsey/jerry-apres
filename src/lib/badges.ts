@@ -2,6 +2,8 @@
 // geofence while the app was closed still pops up on the next open.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { turns } from './turns';
+
 /** `locked` is the palette for a badge not earned yet: same shapes, no color. */
 export type BadgeArt = { rows: string[]; palette: Record<string, string>; locked: Record<string, string> };
 /** No art: a badge queued by a build from before art came with it. */
@@ -14,12 +16,7 @@ export type Badge = {
 const KEY = 'pending-badges';
 const listeners = new Set<() => void>();
 // Reads and writes go in turn, so two badges arriving together are both kept.
-let queue: Promise<unknown> = Promise.resolve();
-const inTurn = <T>(job: () => Promise<T>) => {
-  const next = queue.then(job, job);
-  queue = next.catch(() => {});
-  return next;
-};
+const inTurn = turns();
 
 export async function pendingBadges(): Promise<Badge[]> {
   try {

@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-12-18
 **Deciders:** shawnsey
+**Amended:** 2026-12-27 by the [security review](../security-review.md): codes only (no email
+link), rough locations off the mountain, 30 days of check-ins for friends, ignored requests.
 
 ## Context
 
@@ -43,7 +45,7 @@ Assumptions (change these and the decision may change):
 Use **Supabase** (hosted Postgres + Supabase Auth + Row Level Security +
 Realtime) as the whole backend. No custom API server for now.
 
-- **Login:** passwordless. Email magic link / one-time code, plus "Sign in with
+- **Login:** passwordless. Email one-time code, plus "Sign in with
   Google" and "Sign in with Apple". No passwords stored by us, ever.
 - **Sessions:** Supabase's short-lived access token + refresh token, kept by
   `supabase-js` on the device. Users stay logged in until they log out.
@@ -188,11 +190,11 @@ create table live_locations (
 |-------|------|-------|
 | `profiles` | Self, accepted friends, anyone if `preferences.profile_public` | Self (not `id`) |
 | `preferences` | Self | Self |
-| `friendships` | Either side | Requester inserts `pending`; addressee answers a `pending` request with `accepted`/`blocked`; either side deletes, but only the blocker can lift a block. One row per pair |
+| `friendships` | Either side | Requester inserts `pending`; addressee answers a `pending` request with `accepted`/`blocked`; either side deletes, but only the blocker can lift a block. `ignored` looks pending to the requester. One row per pair, plus one block each way |
 | `badges` | Everyone logged in | Nobody (migrations only) |
 | `user_badges` | Same as owner's profile | Nobody from the client; awarded by `security definer` functions |
-| `check_ins` | Self and accepted friends | Nobody from the client; written by the check-in function after it verifies the location (ADR-0003), which then checks badge rules |
-| `live_locations` | Accepted friends, only where `expires_at > now()` | Self upserts/deletes |
+| `check_ins` | Self; accepted friends for 30 days | Nobody from the client; written by the check-in function after it verifies the location (ADR-0003), which then checks badge rules |
+| `live_locations` | Accepted friends, only where `expires_at > now()` | Self upserts/deletes; a trigger rounds points off the mountain and caps `expires_at` at 30 minutes, which each upload renews |
 
 A helper `is_friend(a uuid, b uuid)` (SQL function, `stable`) backs the
 friend checks so every policy uses the same definition.
@@ -200,7 +202,7 @@ friend checks so every policy uses the same definition.
 ### Login flow
 
 1. User taps **Sign in with Google / Apple** or enters an email and gets a
-   magic link / 6-digit code.
+   one-time code.
 2. Supabase Auth creates `auth.users` row; our trigger creates `profiles` and
    `preferences` rows with defaults.
 3. First login goes to onboarding: pick username, ski or snowboard, build the
