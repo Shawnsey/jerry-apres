@@ -310,16 +310,36 @@ isOneToOne: false
                     
 
                   ]
-                },"trades": {
+                },"trade_counts": {
                   Row: {
-                    "accepted_at": string | null,"created_at": string,"from_id": string,"give_gear": string,"id": string,"to_id": string,"want_gear": string | null
+                    "count": number,"day": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"created_at"?: string,"from_id": string,"give_gear": string,"id"?: string,"to_id": string,"want_gear"?: string | null
+                    "count"?: number,"day"?: string,"user_id": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"created_at"?: string,"from_id"?: string,"give_gear"?: string,"id"?: string,"to_id"?: string,"want_gear"?: string | null
+                    "count"?: number,"day"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trade_counts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trades": {
+                  Row: {
+                    "created_at": string,"from_id": string,"give_gear": string,"id": string,"to_id": string,"want_gear": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"from_id": string,"give_gear": string,"id"?: string,"to_id": string,"want_gear"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"from_id"?: string,"give_gear"?: string,"id"?: string,"to_id"?: string,"want_gear"?: string | null
                   }
                   Relationships: [
                     {

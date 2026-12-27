@@ -46,8 +46,7 @@ create table public.user_gear (
   primary key (user_id, gear_id)
 );
 
--- Taking an offer back or turning it down deletes the row. An accepted one stays a
--- day, for the daily limit.
+-- Open offers only: taking one back, turning it down or accepting it deletes the row.
 create table public.trades (
   id         uuid primary key default gen_random_uuid(),
   from_id    uuid not null references public.profiles on delete cascade,
@@ -55,12 +54,19 @@ create table public.trades (
   give_gear  text not null references public.gear,
   want_gear  text references public.gear,   -- null: a gift
   created_at timestamptz not null default now(),
-  accepted_at timestamptz,
+  unique (from_id, to_id),                  -- one offer at a time per friend
   check (from_id <> to_id),
   check (give_gear <> want_gear)
 );
-create unique index trades_open on public.trades (from_id, to_id) where accepted_at is null; -- one open offer per friend
 create index trades_to on public.trades (to_id);
+
+-- Server-only: trades a rider finished on `day`. Not counted from trades, or a
+-- throwaway account could reset its friend's limit by deleting itself.
+create table public.trade_counts (
+  user_id uuid primary key references public.profiles on delete cascade,
+  day     date not null default current_date,
+  count   int not null default 1
+);
 
 ---------------------------------------------------------------- triggers
 
@@ -106,8 +112,7 @@ declare f public.friendships := case tg_op when 'DELETE' then old else new end;
 begin
   if tg_op = 'DELETE' or f.status <> 'accepted' then
     delete from public.trades t
-     where t.accepted_at is null
-       and (t.from_id, t.to_id) in ((f.requester_id, f.addressee_id), (f.addressee_id, f.requester_id));
+     where (t.from_id, t.to_id) in ((f.requester_id, f.addressee_id), (f.addressee_id, f.requester_id));
   end if;
   return null;
 end $$;
@@ -119,7 +124,7 @@ create trigger drop_trades after insert or update or delete on public.friendship
 do $$
 declare t text;
 begin
-  foreach t in array array['packs','gear','user_packs','user_gear','trades'] loop
+  foreach t in array array['packs','gear','user_packs','user_gear','trades','trade_counts'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);
@@ -153,7 +158,7 @@ create policy offer on public.trades for insert to authenticated
     and (want_gear is null
          or exists (select 1 from public.user_gear u where u.user_id = to_id and u.gear_id = want_gear)));
 create policy cancel_or_decline on public.trades for delete to authenticated
-  using ((select auth.uid()) in (from_id, to_id) and accepted_at is null);
+  using ((select auth.uid()) in (from_id, to_id));
 
 ---------------------------------------------------------------- RPCs
 
@@ -201,30 +206,37 @@ language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
   t public.trades;
-  busy uuid;
+  rider uuid;
+  today int;
 begin
-  select * into t from public.trades where id = p_id and to_id = me and accepted_at is null;
+  select * into t from public.trades where id = p_id and to_id = me;
   if t.id is null then raise exception 'That offer is gone.'; end if;
   -- One trade at a time per rider, always locked in the same order.
   perform pg_advisory_xact_lock(hashtextextended('gear' || least(t.from_id, t.to_id)::text, 0));
   perform pg_advisory_xact_lock(hashtextextended('gear' || greatest(t.from_id, t.to_id)::text, 0));
-  update public.trades set accepted_at = now() where id = p_id and accepted_at is null;
+  delete from public.trades where id = p_id;
   if not found then raise exception 'That offer is gone.'; end if;
   if not public.is_friend(t.from_id, t.to_id) then raise exception 'You are not friends.'; end if;
 
-  -- Ten trades a day each, so gear can't be drained out of throwaway accounts in one go.
-  delete from public.trades
-   where accepted_at < now() - interval '1 day' and (from_id in (t.from_id, t.to_id) or to_id in (t.from_id, t.to_id));
-  select r into busy from unnest(array[t.from_id, t.to_id]) r
-   where (select count(*) from public.trades d where d.accepted_at is not null and r in (d.from_id, d.to_id)) > 10
-   order by r = me desc limit 1;
-  if busy = me then raise exception 'That is enough trading for today. Try again tomorrow.'; end if;
-  if busy is not null then raise exception 'They have traded enough for today. Try again tomorrow.'; end if;
+  -- Ten trades a day each, so gear can't be drained out of throwaway accounts in one
+  -- go. Below that, gifts between friends are allowed on purpose: gear isn't worth money.
+  foreach rider in array array[me, t.from_id] loop
+    insert into public.trade_counts as c (user_id) values (rider)
+    on conflict (user_id) do update
+      set count = case when c.day = current_date then c.count + 1 else 1 end, day = current_date
+    returning c.count into today;
+    if today > 10 then
+      raise exception '%', case when rider = me then 'That is enough trading for today. Try again tomorrow.'
+        else 'They have traded enough for today. Try again tomorrow.' end;
+    end if;
+  end loop;
 
   perform public.move_gear(t.give_gear, t.from_id, t.to_id);
   if t.want_gear is not null then perform public.move_gear(t.want_gear, t.to_id, t.from_id); end if;
   -- Runs keep_owned_gear, which takes off gear its owner no longer has.
-  update public.profiles set avatar = avatar where id in (t.from_id, t.to_id);
+  update public.profiles p set avatar = p.avatar
+   where p.id in (t.from_id, t.to_id)
+     and exists (select 1 from jsonb_each_text(p.avatar -> 'gear') w where w.value in (t.give_gear, t.want_gear));
 end $$;
 
 -- Supabase grants execute on new functions to the API roles by default.
