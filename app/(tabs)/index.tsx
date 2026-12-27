@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { mountainOptions, useCatalog } from '../../src/lib/catalog';
 import { explainAlways } from '../../src/lib/explain';
+import { myTrades } from '../../src/lib/gear';
 import { resortAt } from '../../src/lib/geo';
 import { checkInNow, getSharing, onSharingChange, PermissionDenied, startSharing, stopSharing, type CheckIn, type Sharing } from '../../src/lib/location';
 import { askForNotifications } from '../../src/lib/notifications';
@@ -58,10 +59,10 @@ export default function MapScreen() {
   const sharing = useSharing();
 
   const { data, error, loading, reload } = useLoad(async () => {
-    const [list, live] = await Promise.all([friends(), liveSpots()]);
+    const [list, live, trades] = await Promise.all([friends(), liveSpots(), myTrades()]);
     const accepted = list.filter((f) => f.status === 'accepted');
     const checkIns = accepted.length ? await recentCheckIns(accepted.map((f) => f.other_id)) : [];
-    return { accepted, live, checkIns, requests: list.filter((f) => f.status === 'pending' && f.incoming).length };
+    return { accepted, live, checkIns, requests: list.filter((f) => f.status === 'pending' && f.incoming).length, offers: trades.filter((t) => t.to_id === me).length };
   }, [me]);
 
   useEffect(() => {
@@ -146,6 +147,7 @@ export default function MapScreen() {
 
       <ErrorNote error={error} retry={reload} />
       {data?.requests ? <Button label={`Friend requests (${data.requests})`} kind="secondary" onPress={() => router.navigate('/friends')} /> : null}
+      {data?.offers ? <Button label={`Trade offers (${data.offers})`} kind="secondary" onPress={() => router.navigate('/friends')} /> : null}
 
       <Txt kind="heading">Friends</Txt>
       {!data && loading ? <Loading /> : null}

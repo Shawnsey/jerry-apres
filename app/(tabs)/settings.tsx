@@ -53,7 +53,7 @@ export default function Settings() {
   });
 
   const remove = () =>
-    Alert.alert('Delete account?', 'Your profile, check-ins, badges and friends are removed for good.', [
+    Alert.alert('Delete account?', 'Your profile, check-ins, badges, gear and friends are removed for good.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete my account', style: 'destructive', onPress: () => run('delete', deleteAccount) },
     ]);

@@ -4,7 +4,7 @@ import { PixelRatio, View } from 'react-native';
 
 import { pixelSize, runs } from './art';
 
-export type ArtLayer = { rows: string[]; x?: number; y?: number; dy?: number };
+export type ArtLayer = { rows: string[]; x?: number; y?: number; dy?: number; palette?: Record<string, string> };
 
 /** One path per color for a layer, in art pixels; the parent scales the whole drawing. */
 export function Sprite({ rows, palette, x = 0, y = 0 }: { rows: string[]; palette: Record<string, string>; x?: number; y?: number }) {
@@ -40,7 +40,7 @@ export function PixelArt({ layers, palette, width, height, size, label }: Props)
       <Canvas style={{ width: width * s, height: height * s }}>
         <Group transform={[{ scale: s }]}>
           {layers.map((l, i) => (
-            <Sprite key={i} rows={l.rows} palette={palette} x={l.x} y={(l.y ?? 0) + (l.dy ?? 0)} />
+            <Sprite key={i} rows={l.rows} palette={l.palette ? { ...palette, ...l.palette } : palette} x={l.x} y={(l.y ?? 0) + (l.dy ?? 0)} />
           ))}
         </Group>
       </Canvas>

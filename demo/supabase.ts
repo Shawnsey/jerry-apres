@@ -3,6 +3,10 @@
 // shortcut: hand-copied from the SQL, and row access is only sketched. Update it with
 // the migrations; the real rules are tested by npm run test:rls.
 import type { Badge } from '../src/lib/badges';
+import type { Gear, Pack } from '../src/lib/gear';
+import type { TrailMapRow } from '../src/pixel/maps';
+import badgeArt from './badges.json';
+import trailMaps from './maps.json';
 import storage from './storage';
 
 export const SUPABASE_URL = 'data:application/json,{}#'; // no extra sign-in providers
@@ -19,8 +23,8 @@ const DAY = 24 * 60 * MINUTE;
 const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 const mountains = [
-  { id: 'blue', name: 'Blue Mountain', place: 'Palmerton, PA', lat: 40.815, lng: -75.515, timezone: 'America/New_York' },
-  { id: 'loon', name: 'Loon Mountain', place: 'Lincoln, NH', lat: 44.046, lng: -71.636, timezone: 'America/New_York' },
+  { id: 'blue', name: 'Blue Mountain', place: 'Palmerton, PA', lat: 40.815, lng: -75.515, timezone: 'America/New_York', radius_m: 3000 },
+  { id: 'loon', name: 'Loon Mountain', place: 'Lincoln, NH', lat: 44.046, lng: -71.636, timezone: 'America/New_York', radius_m: 3000 },
 ];
 const badges: Badge[] = [
   ['first-chair', 'First Chair', 'Your first check-in.', 'chair'],
@@ -33,7 +37,13 @@ const badges: Badge[] = [
   ['loon-base', 'Loon Base', 'Arrived at the base of Loon.', 'loon-base'],
   ['loon-summit', 'Loon Summit', 'Topped out on Loon Mountain.', 'loon-summit'],
   ['loon-apres', 'Octagon Après', 'Après at the Octagon Lodge, Loon.', 'loon-apres'],
-].map(([id, name, description, sprite]) => ({ id, name, description, sprite }));
+].map(([id, name, description, sprite]) => ({ id, name, description, art: badgeArt[sprite as keyof typeof badgeArt] }));
+// Every pack tools/make-gear.mjs has drawn.
+const drawn = require.context('./gear', false, /\.json$/);
+const collections = drawn.keys().map((file) => drawn(file) as { pack: Pack; gear: Gear[] });
+const packs = collections.map((c) => c.pack);
+const gear = collections.flatMap((c) => c.gear);
+const started = (p: Row) => !p.starts_on || p.starts_on <= new Date().toISOString().slice(0, 10);
 const geofences = ([
   ['blue-base', 'blue', 'Valley Lodge & base', -75.5158, 40.8196, -75.5115, 40.8228],
   ['blue-summit', 'blue', 'Summit', -75.5215, 40.8085, -75.5075, 40.8117],
@@ -50,13 +60,19 @@ const profile = (id: string, username: string, display_name: string, rider_type:
 const checkIn = (user_id: string, geofence_id: string, created_at: string) =>
   ({ user_id, geofence_id, mountain: geofences.find((g) => g.id === geofence_id)!.mountain, created_at });
 
+const closet = (user_id: string, ...ids: string[]) => ids.map((gear_id) => ({ user_id, gear_id, count: 1 }));
+const offer = (from_id: string, give_gear: string, want_gear: string | null) =>
+  ({ id: `offer-${from_id}-${Date.now()}`, from_id, to_id: ME, give_gear, want_gear, created_at: at(0), accepted_at: null });
+
+/** What the app only reads, fresh from the build. */
+const catalog = (): Tables => ({ mountains, badges, trail_maps: trailMaps as TrailMapRow[], packs, gear });
+
 const seed = (): Tables => ({
-  mountains,
-  badges,
+  ...catalog(),
   profiles: [
-    profile('pete', 'powder_pete', 'Powder Pete', 'ski', { jacket: 'teal', helmet: 'yellow', skin: 'tan' }),
-    profile('maya', 'maya_shreds', 'Maya', 'snowboard', { jacket: 'magenta', pants: 'offWhite', skin: 'deep' }),
-    profile('gus', 'gondola_gus', 'Gondola Gus', 'ski', { jacket: 'yellow', pants: 'purple', helmet: 'blue' }, { home_mountain: 'loon' }),
+    profile('pete', 'powder_pete', 'Powder Pete', 'ski', { jacket: 'teal', helmet: 'yellow', skin: 'tan', gear: { helmet: 'moose-antlers' } }),
+    profile('maya', 'maya_shreds', 'Maya', 'snowboard', { jacket: 'magenta', pants: 'offWhite', skin: 'deep', gear: { jacket: 'marshmallow-puffer', neck: 'grandma-scarf' } }),
+    profile('gus', 'gondola_gus', 'Gondola Gus', 'ski', { jacket: 'yellow', pants: 'purple', helmet: 'blue', gear: { back: 'hero-cape', pants: 'jerry-jeans' } }, { home_mountain: 'loon' }),
     profile('sam', 'sam_sends', 'Sam', 'ski', { jacket: 'purple', skin: 'brown' }),
     profile('jo', 'jerry_jo', 'Jerry Jo', 'snowboard', { jacket: 'blue', helmet: 'magenta', skin: 'light' }),
   ],
@@ -77,16 +93,29 @@ const seed = (): Tables => ({
     ...['first-chair', 'loon-summit', 'east-coast-tour'].map((badge_id) => ({ user_id: 'gus', badge_id, earned_at: at(-50 * MINUTE) })),
   ],
   live_locations: [],
+  user_packs: [],
+  user_gear: [
+    ...closet('pete', 'moose-antlers', 'laser-visor', 'checker-deck', 'bunny-slippers'),
+    ...closet('maya', 'marshmallow-puffer', 'grandma-scarf', 'viking-helm', 'camo-pants', 'cafeteria-tray'),
+    ...closet('gus', 'hero-cape', 'jerry-jeans', 'more-cowbell', 'slope-tuxedo'),
+  ],
+  trades: [offer('maya', 'camo-pants', null)],
 });
 
 let signedIn = false;
 let db = seed();
 let morning = false;
-const save = () => storage.setItem(KEY, JSON.stringify({ signedIn, db }));
+const save = () => {
+  const own = Object.fromEntries(Object.entries(db).filter(([table]) => !(table in catalog())));
+  return storage.setItem(KEY, JSON.stringify({ signedIn, db: own }));
+};
 const ready = storage.getItem(KEY).then((raw) => {
-  if (raw) ({ signedIn, db } = JSON.parse(raw));
-  db.mountains = mountains;
-  db.badges = badges;
+  if (raw) {
+    const saved = JSON.parse(raw);
+    signedIn = saved.signedIn;
+    db = { ...seed(), ...saved.db, ...catalog() }; // seed: tables added since it was saved
+    db.user_badges.forEach((b) => { if (b.user_id === ME) grantPack(b.badge_id); });
+  }
   ride();
 }).catch(() => { signedIn = false; db = seed(); ride(); });
 
@@ -126,11 +155,72 @@ const isPublic = (id: string) => id === 'jo' || db.preferences.some((p) => p.use
 
 /** Whose rows you may read. */
 const VISIBLE: Record<string, (r: Row) => boolean> = {
+  packs: started,
+  gear: (r) => packs.some((p) => p.id === r.pack_id && started(p)),
   profiles: (r) => r.id === ME || isFriend(r.id) || isPublic(r.id),
   user_badges: (r) => r.user_id === ME || isFriend(r.user_id) || isPublic(r.user_id),
   check_ins: (r) => r.user_id === ME || isFriend(r.user_id),
   live_locations: (r) => r.user_id === ME || isFriend(r.user_id),
+  user_packs: (r) => r.user_id === ME,
+  user_gear: (r) => r.user_id === ME || isFriend(r.user_id),
+  trades: (r) => [r.from_id, r.to_id].includes(ME),
 };
+
+/* ---------------------------------------------------------------------- gear */
+
+const countOf = (user_id: string, gear_id: string) => db.user_gear.find((g) => g.user_id === user_id && g.gear_id === gear_id)?.count ?? 0;
+
+function addGear(user_id: string, gear_id: string, change: number) {
+  const count = countOf(user_id, gear_id) + change;
+  if (count < 0) throw fail('One of you no longer has that gear.');
+  db.user_gear = [...db.user_gear.filter((g) => g.user_id !== user_id || g.gear_id !== gear_id), ...(count ? [{ user_id, gear_id, count }] : [])];
+}
+
+/** Trigger keep_owned_gear. */
+function keepOwnedGear(p: Row) {
+  if (!p.avatar.gear) return;
+  const worn = Object.entries(p.avatar.gear).filter(([slot, id]) => countOf(p.id, id as string) && gear.some((g) => g.id === id && g.slot === slot));
+  p.avatar = { ...p.avatar, gear: Object.fromEntries(worn) };
+}
+
+/** Trigger grant_pack. */
+function grantPack(badge_id: string) {
+  const own = (badges.find((b) => b.id === badge_id) as Row | undefined)?.pack_id;
+  const current = packs.filter((p) => p.starts_on && started(p)).sort((a, b) => b.starts_on!.localeCompare(a.starts_on!))[0]?.id;
+  if (db.user_packs.some((p) => p.badge_id === badge_id) || !(own ?? current)) return;
+  db.user_packs.push({ id: `pack-${badge_id}`, user_id: ME, badge_id, pack_id: own ?? current, created_at: at(0), opened_at: null });
+}
+
+function open_pack({ p_id }: Row) {
+  const pack = db.user_packs.find((p) => p.id === p_id && !p.opened_at);
+  if (!pack) throw fail('That pack is already open.');
+  pack.opened_at = at(0);
+  const weight = { common: 6, rare: 3, epic: 1 };
+  const won = gear.filter((g) => g.pack_id === pack.pack_id)
+    .map((g) => ({ id: g.id, key: -Math.log(1 - Math.random()) / weight[g.rarity] }))
+    .sort((a, b) => a.key - b.key).slice(0, 3).map((g) => g.id);
+  won.forEach((id) => addGear(ME, id, 1));
+  // Pete likes something of yours, so there is an offer to answer.
+  if (isFriend('pete') && countOf('pete', 'laser-visor') && !db.trades.some((t) => t.from_id === 'pete')) db.trades.push(offer('pete', 'laser-visor', won[0]));
+  return won;
+}
+
+const endTrades = (friend: string) => { db.trades = db.trades.filter((t) => t.from_id !== friend && t.to_id !== friend); };
+
+function trade(t: Row) {
+  db.trades = db.trades.filter((o) => o !== t);
+  addGear(t.from_id, t.give_gear, -1);
+  if (t.want_gear) addGear(t.to_id, t.want_gear, -1);
+  addGear(t.to_id, t.give_gear, 1);
+  if (t.want_gear) addGear(t.from_id, t.want_gear, 1);
+  db.profiles.forEach(keepOwnedGear);
+}
+
+function accept_trade({ p_id }: Row) {
+  const t = db.trades.find((o) => o.id === p_id && o.to_id === ME);
+  if (!t) throw fail('That offer is gone.');
+  trade(t);
+}
 
 const fail = (message: string, code = '') => Object.assign(new Error(message), { code });
 
@@ -146,6 +236,7 @@ class Query implements PromiseLike<{ data: any; error: any }> {
   select() { return this; }
   throwOnError() { return this; }
   eq(key: string, value: unknown) { return this.where((r) => r[key] === value); }
+  is(key: string, value: null) { return this.where((r) => r[key] === value); }
   in(key: string, values: unknown[]) { return this.where((r) => values.includes(r[key])); }
   gt(key: string, value: string) { return this.where((r) => r[key] > value); }
   // Every or() in the app names one friendship, by the other rider's id.
@@ -158,20 +249,27 @@ class Query implements PromiseLike<{ data: any; error: any }> {
   update(patch: Row) {
     this.change = (rows) => {
       if (this.table === 'profiles' && db.profiles.some((p) => p.username === patch.username && !rows.includes(p))) throw fail('taken', '23505');
-      return rows.map((r) => Object.assign(r, patch));
+      rows.forEach((r) => Object.assign(r, patch));
+      if (this.table === 'profiles') rows.forEach(keepOwnedGear);
+      return rows;
     };
     return this;
   }
   delete() {
-    this.change = (rows) => { db[this.table] = db[this.table].filter((r) => !rows.includes(r)); return rows; };
+    this.change = (rows) => {
+      db[this.table] = db[this.table].filter((r) => !rows.includes(r));
+      if (this.table === 'friendships') rows.forEach((f) => endTrades(other(f)));
+      return rows;
+    };
     return this;
   }
   insert(row: Row) {
     this.change = () => {
-      const added: Row = { status: 'pending', ...row };
+      const added: Row = this.table === 'trades' ? { ...row, id: `offer-${Date.now()}`, created_at: at(0), accepted_at: null } : { status: 'pending', ...row };
       db[this.table].push(added);
-      // The sample riders say yes.
-      if (this.table === 'friendships') setTimeout(() => { if (added.status === 'pending') { added.status = 'accepted'; save(); } }, 3000);
+      // The sample riders say yes, to friendship and to any trade.
+      if (this.table === 'trades') setTimeout(() => { if (db.trades.includes(added)) { try { trade(added); } catch { /* traded away since */ } save(); } }, 6000);
+      else if (this.table === 'friendships') setTimeout(() => { if (added.status === 'pending') { added.status = 'accepted'; save(); } }, 3000);
       return [added];
     };
     return this;
@@ -226,11 +324,14 @@ function check_in({ p_lat, p_lng }: Row) {
   if (new Set(mine().map((c) => dayOf(c.created_at))).size >= 5) won.push('regular');
   const fresh = badges.filter((b) => won.includes(b.id) && !db.user_badges.some((u) => u.user_id === ME && u.badge_id === b.id));
   fresh.forEach((b) => db.user_badges.push({ user_id: ME, badge_id: b.id, earned_at: at(0) }));
+  fresh.forEach((b) => grantPack(b.id));
   return { status: 'ok', spots, badges: fresh };
 }
 
 const CALLS: Record<string, (args: Row) => unknown> = {
   check_in,
+  open_pack,
+  accept_trade,
   my_friends: () => db.friendships
     .filter((f) => f.status !== 'blocked' || f.requester_id === ME)
     .map((f): Row => {
@@ -240,6 +341,7 @@ const CALLS: Record<string, (args: Row) => unknown> = {
     .sort((a, b) => a.display_name.localeCompare(b.display_name)),
   find_rider: ({ p_username }) => db.profiles.filter((p) => p.username === p_username.trim() && p.id !== ME),
   block_rider: ({ p_id }) => {
+    endTrades(p_id);
     db.friendships = [...db.friendships.filter((f) => other(f) !== p_id), { requester_id: ME, addressee_id: p_id, status: 'blocked' }];
   },
   nearest_geofences: () => geofences.map((g) => ({
@@ -269,12 +371,17 @@ export const supabase = {
   from: (table: string) => new Query(table),
   rpc: (name: string, args: Row = {}) => {
     const result = ready.then(async () => {
-      const data = CALLS[name](args) ?? null;
-      await save();
-      return { data, error: null };
+      try {
+        const data = CALLS[name](args) ?? null;
+        await save();
+        return { data, error: null };
+      } catch (error) {
+        return { data: null, error };
+      }
     });
-    return Object.assign(result, { throwOnError: () => result });
+    return Object.assign(result, { throwOnError: () => result.then((r) => { if (r.error) throw r.error; return r; }) });
   },
+  storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: path } }) }) },
   channel: () => {
     const channel = { listeners: [] as (() => void)[], on: (_e: string, _f: unknown, l: () => void) => { channel.listeners.push(l); liveListeners.add(l); return channel; }, subscribe: () => channel };
     return channel;

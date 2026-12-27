@@ -98,6 +98,7 @@ npm run test:rls    # every access policy as owner, friend and stranger
 | `tools/maps/draw-basemap.mjs` | Draws the reference image for each trail map |
 | `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes the map pictures and the migration with their control points |
 | `tools/make-badges.mjs` | Draws the badges and writes the migration that stores them |
+| `tools/make-gear.mjs`, `tools/gear-sheet.mjs` | Draws a gear pack and writes its migration, then a picture of every piece worn |
 | `tools/maps/control-points.html` | Re-pick landmark points on a map by clicking |
 | `tools/make-logo.mjs`, `tools/make-icons.mjs` | The logo pixels in `brand/logo.js`, then the app icons drawn from them |
 | `tools/make-sounds.mjs` | The two chiptunes |

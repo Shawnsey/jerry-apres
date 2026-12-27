@@ -9,7 +9,7 @@ test.each(Object.entries(ICONS))('icon %s is 12x12', (_name, rows) => {
 });
 
 test('runs covers every painted pixel once', () => {
-  const rows = art.LAYERS.body.rows;
+  const rows = art.LAYERS.jacket.rows;
   const painted = rows.join('').replaceAll('.', '').length;
   expect(runs(rows).reduce((n, r) => n + r.w, 0)).toBe(painted);
   expect(runs(['aa.ab'])).toEqual([

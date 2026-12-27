@@ -95,6 +95,8 @@ function Navigator() {
       <Stack.Protected guard={onboarded} redirectTo={signedIn ? '/onboarding' : '/sign-in'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="friend/[id]" options={{ title: 'Rider' }} />
+        <Stack.Screen name="packs" options={{ title: 'Gear packs' }} />
+        <Stack.Screen name="trade/[id]" options={{ title: 'Trade gear' }} />
       </Stack.Protected>
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       <Stack.Screen name="auth-callback" options={{ headerShown: false }} />

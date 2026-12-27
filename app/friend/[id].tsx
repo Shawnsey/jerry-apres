@@ -61,6 +61,8 @@ export default function FriendScreen() {
             <Txt kind="muted">@{rider.username}</Txt>
           </View>
 
+          {data.isFriend ? <Button label="Trade gear" kind="secondary" onPress={() => router.push(`/trade/${id}`)} /> : null}
+
           <Txt kind="heading">Badges</Txt>
           {badges.length ? <BadgeGrid badges={badges} earned={data.earned} /> : <Txt kind="muted">No badges yet.</Txt>}
 

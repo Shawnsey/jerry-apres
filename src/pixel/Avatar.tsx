@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import art from '../../avatar/avatar';
+import { useCatalogState } from '../lib/catalog';
 import { useMotionReduced } from '../ui/motion';
 import { PixelArt } from './PixelArt';
 
@@ -8,6 +9,7 @@ type Props = { look?: unknown; riderType?: string; size: number; animate?: boole
 
 export function Avatar({ look, riderType, size, animate = false, label }: Props) {
   const reduced = useMotionReduced();
+  const gear = useCatalogState().data?.gear; // not loaded yet on a first launch
   const [frame, setFrame] = useState(0);
   const moving = animate && !reduced;
 
@@ -19,7 +21,7 @@ export function Avatar({ look, riderType, size, animate = false, label }: Props)
 
   const palette = useMemo(() => art.paletteFor(look), [look]);
   const offsets = art.IDLE.frames[moving ? frame : 0];
-  const layers = art.orderFor(riderType).map((name) => ({ ...art.LAYERS[name], dy: offsets[name] ?? 0 }));
+  const layers = art.layersFor(look, riderType, gear).map((l) => ({ ...l, dy: offsets[l.name] ?? 0 }));
 
   return <PixelArt layers={layers} palette={palette} width={art.W} height={art.H} size={size} label={label} />;
 }
