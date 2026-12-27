@@ -32,6 +32,8 @@ const mockTables: Record<string, unknown[]> = {
   trail_maps: [{ id: 'blue', path: 'blue-1.png', width: 100, height: 50, control_points: [] }],
   badges: [{ id: 'first-chair' }],
   seasons: [{ id: '2026-27' }],
+  packs: [{ id: 'first-tracks' }],
+  gear: [{ id: 'pom-beanie' }],
 };
 jest.mock('../lib/supabase', () => {
   const answer = (table: string) => {
@@ -78,7 +80,7 @@ test('the catalog survives a restart with no signal', async () => {
   mockOnline = false;
   const { getCatalog, refreshCatalog } = require('../lib/catalog');
   await refreshCatalog();
-  expect(getCatalog()).toMatchObject({ data: { mountains: mockTables.mountains, badges: mockTables.badges }, error: 'no signal' });
+  expect(getCatalog()).toMatchObject({ data: { mountains: mockTables.mountains, badges: mockTables.badges, gear: mockTables.gear }, error: 'no signal' });
 });
 
 test('points off the edge of the map are not placed', () => {

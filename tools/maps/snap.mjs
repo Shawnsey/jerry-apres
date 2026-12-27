@@ -132,4 +132,6 @@ ${rows.join(',\n')}
 on conflict (id) do update set path = excluded.path, width = excluded.width,
   height = excluded.height, control_points = excluded.control_points;
 `);
+// The browser demo has no database.
+writeFileSync(new URL('../../demo/maps.json', import.meta.url), `${JSON.stringify(Object.entries(maps).map(([id, { controlPoints, ...m }]) => ({ id, ...m, control_points: controlPoints })))}\n`);
 console.log(`wrote supabase/maps and ${MIGRATION}`);

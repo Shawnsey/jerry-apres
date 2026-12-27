@@ -363,9 +363,143 @@ describe('push', () => {
   }, 60_000);
 });
 
+describe('gear', () => {
+  const FIRST = 'first-tracks';
+  const own = async (u, gear, count = 1) => {
+    const { error } = await admin.from('user_gear').upsert({ user_id: u.id, gear_id: gear, count });
+    if (error) throw error;
+  };
+  const has = async (u, gear) => (await rows(admin.from('user_gear').select().eq('user_id', u.id).eq('gear_id', gear)))[0]?.count ?? 0;
+  const offer = (from, to, give, want = null) =>
+    from.db.from('trades').insert({ from_id: from.id, to_id: to.id, give_gear: give, want_gear: want }).select().single();
+
+  beforeEach(async () => {
+    for (const u of [owner, friend, stranger]) {
+      await admin.from('trades').delete().eq('from_id', u.id);
+      await admin.from('user_gear').delete().eq('user_id', u.id);
+    }
+  });
+
+  test('every badge came with one pack, and only its owner sees it', async () => {
+    const badges = await rows(owner.db.from('user_badges').select().eq('user_id', owner.id));
+    const packs = await rows(owner.db.from('user_packs').select());
+    expect(badges.length).toBeGreaterThan(0);
+    expect(packs.map((p) => p.badge_id).sort()).toEqual(badges.map((b) => b.badge_id).sort());
+    for (const db of [friend.db, stranger.db, anon]) expect(await rows(db.from('user_packs').select().eq('user_id', owner.id))).toHaveLength(0);
+  });
+
+  test('every pack holds at least three pieces, and packs that have not started are hidden', async () => {
+    const packs = await rows(admin.from('packs').select('id, starts_on'));
+    const gear = await rows(admin.from('gear').select('id, pack_id'));
+    for (const p of packs) expect(gear.filter((g) => g.pack_id === p.id).length).toBeGreaterThanOrEqual(3);
+    await admin.from('packs').insert({ id: 'later', name: 'x', description: 'x', starts_on: '2999-01-01', art: {} });
+    await admin.from('gear').insert({ id: 'later-hat', name: 'x', slot: 'helmet', rarity: 'epic', pack_id: 'later', art: {} });
+    expect(await rows(owner.db.from('packs').select().eq('id', 'later'))).toHaveLength(0);
+    expect(await rows(owner.db.from('gear').select().eq('id', 'later-hat'))).toHaveLength(0);
+    expect(await rows(owner.db.from('gear').select().eq('id', 'pom-beanie'))).toHaveLength(1);
+    await admin.from('gear').delete().eq('id', 'later-hat');
+    await admin.from('packs').delete().eq('id', 'later');
+  });
+
+  test('a pack opens once, for its owner, into three different pieces', async () => {
+    const [pack] = await rows(owner.db.from('user_packs').select().is('opened_at', null));
+    for (const db of [friend.db, stranger.db, anon]) await refused(db.rpc('open_pack', { p_id: pack.id }));
+    const { data, error } = await owner.db.rpc('open_pack', { p_id: pack.id });
+    expect(error).toBeNull();
+    expect(new Set(data).size).toBe(3);
+    await refused(owner.db.rpc('open_pack', { p_id: pack.id }));
+    expect((await rows(owner.db.from('user_gear').select().eq('user_id', owner.id))).map((g) => g.gear_id).sort()).toEqual([...data].sort());
+  });
+
+  test('nobody writes packs or gear directly', async () => {
+    await own(owner, 'pom-beanie');
+    await refused(owner.db.from('user_packs').insert({ user_id: owner.id, badge_id: 'regular', pack_id: FIRST }));
+    await refused(owner.db.from('user_packs').update({ opened_at: null }).eq('user_id', owner.id));
+    await refused(owner.db.from('user_gear').insert({ user_id: owner.id, gear_id: 'hero-cape' }));
+    await refused(owner.db.from('user_gear').update({ count: 99 }).eq('user_id', owner.id));
+    await refused(owner.db.from('user_gear').delete().eq('user_id', owner.id));
+    await refused(owner.db.from('gear').update({ rarity: 'epic' }).eq('id', 'pom-beanie'));
+    await refused(owner.db.rpc('move_gear', { p_gear: 'pom-beanie', p_from: friend.id, p_to: owner.id }));
+  });
+
+  test('friends see your gear, strangers do not', async () => {
+    await own(owner, 'pom-beanie');
+    const read = async (db) => (await rows(db.from('user_gear').select().eq('user_id', owner.id))).length;
+    expect([await read(owner.db), await read(friend.db), await read(stranger.db), await read(anon)]).toEqual([1, 1, 0, 0]);
+  });
+
+  test('you can only wear what you own, where it belongs', async () => {
+    await own(owner, 'viking-helm');
+    await own(owner, 'grandma-scarf');
+    const wear = async (avatar) => (await owner.db.from('profiles').update({ avatar }).eq('id', owner.id).select().single()).data.avatar;
+    expect(await wear({ jacket: 'teal', gear: { helmet: 'viking-helm', back: 'hero-cape', board: 'grandma-scarf' } }))
+      .toEqual({ jacket: 'teal', gear: { helmet: 'viking-helm' } });
+    expect(await wear({ gear: 'viking-helm' })).toEqual({ gear: {} });
+    expect(await wear({})).toEqual({});
+  });
+
+  test('offers go to friends, for gear each side has', async () => {
+    await own(owner, 'pom-beanie');
+    await own(friend, 'camo-pants');
+    await own(stranger, 'moon-boots');
+    await refused(offer(owner, friend, 'hero-cape'));                  // not mine
+    await refused(offer(owner, friend, 'pom-beanie', 'hero-cape'));    // not theirs
+    await refused(offer(owner, stranger, 'pom-beanie'));               // not a friend
+    await refused(friend.db.from('trades').insert({ from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie' })); // forged
+    await refused(owner.db.from('trades').insert({ from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie', accepted_at: soon(0) }));
+    expect((await offer(owner, friend, 'pom-beanie', 'camo-pants')).error).toBeNull();
+    await refused(offer(owner, friend, 'pom-beanie'));                 // one at a time
+    expect(await rows(friend.db.from('trades').select())).toHaveLength(1);
+    expect(await rows(stranger.db.from('trades').select())).toHaveLength(0);
+  });
+
+  test('only the friend accepts, once, and traded gear comes off', async () => {
+    await own(owner, 'viking-helm');
+    await own(friend, 'hero-cape', 2);
+    await owner.db.from('profiles').update({ avatar: { gear: { helmet: 'viking-helm' } } }).eq('id', owner.id);
+    const { data: trade } = await offer(owner, friend, 'viking-helm', 'hero-cape');
+    for (const db of [owner.db, stranger.db, anon]) await refused(db.rpc('accept_trade', { p_id: trade.id }));
+    const both = await Promise.all([1, 2].map(() => friend.db.rpc('accept_trade', { p_id: trade.id })));
+    expect(both.filter((r) => !r.error)).toHaveLength(1);
+    expect([await has(owner, 'viking-helm'), await has(owner, 'hero-cape')]).toEqual([0, 1]);
+    expect([await has(friend, 'viking-helm'), await has(friend, 'hero-cape')]).toEqual([1, 1]);
+    expect((await rows(owner.db.from('profiles').select().eq('id', owner.id)))[0].avatar).toEqual({ gear: {} });
+  });
+
+  test('an offer fails whole if the gear is gone, and either side can end it', async () => {
+    await own(owner, 'pom-beanie');
+    await own(friend, 'camo-pants');
+    const { data: trade } = await offer(owner, friend, 'pom-beanie', 'camo-pants');
+    await admin.from('user_gear').delete().eq('user_id', friend.id);
+    await refused(friend.db.rpc('accept_trade', { p_id: trade.id }));
+    expect([await has(owner, 'pom-beanie'), await has(friend, 'pom-beanie')]).toEqual([1, 0]);
+    await stranger.db.from('trades').delete().eq('id', trade.id);
+    expect(await rows(owner.db.from('trades').select())).toHaveLength(1);
+    await friend.db.from('trades').delete().eq('id', trade.id);
+    expect(await rows(owner.db.from('trades').select())).toHaveLength(0);
+  });
+
+  test('ten trades a day', async () => {
+    await own(owner, 'pom-beanie', 12);
+    const done = { from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie' };
+    await admin.from('trades').insert([
+      ...Array.from({ length: 9 }, () => ({ ...done, accepted_at: soon(-60) })),
+      ...Array.from({ length: 5 }, () => ({ ...done, accepted_at: soon(-25 * 60) })), // yesterday's don't count
+    ]);
+    const send = async () => friend.db.rpc('accept_trade', { p_id: (await offer(owner, friend, 'pom-beanie')).data.id });
+    expect((await send()).error).toBeNull();
+    await refused(send());
+    expect(await has(friend, 'pom-beanie')).toBe(1);
+  });
+});
+
 describe('blocking and deletion', () => {
   test('a blocked rider cannot lift the block, ask again or find you', async () => {
+    await admin.from('trades').delete().eq('from_id', friend.id);
+    await admin.from('user_gear').upsert({ user_id: friend.id, gear_id: 'pom-beanie' });
+    expect((await friend.db.from('trades').insert({ from_id: friend.id, to_id: owner.id, give_gear: 'pom-beanie' })).error).toBeNull();
     expect((await owner.db.rpc('block_rider', { p_id: friend.id })).error).toBeNull();
+    expect(await rows(admin.from('trades').select().eq('from_id', friend.id).is('accepted_at', null))).toHaveLength(0);
     await friend.db.from('friendships').delete().eq('addressee_id', owner.id);
     await friend.db.from('friendships').delete().eq('requester_id', owner.id);
     await refused(friend.db.from('friendships').insert({ requester_id: friend.id, addressee_id: owner.id }));
@@ -392,7 +526,8 @@ describe('blocking and deletion', () => {
     const gone = await rider('gone');
     await gone.db.rpc('check_in', here(BLUE_BASE));
     expect((await gone.db.rpc('delete_account')).error).toBeNull();
-    for (const [table, column] of [['profiles', 'id'], ['preferences', 'user_id'], ['check_ins', 'user_id'], ['user_badges', 'user_id']]) {
+    for (const [table, column] of [['profiles', 'id'], ['preferences', 'user_id'], ['check_ins', 'user_id'], ['user_badges', 'user_id'],
+      ['user_packs', 'user_id'], ['user_gear', 'user_id']]) {
       expect(await rows(admin.from(table).select().eq(column, gone.id))).toHaveLength(0);
     }
     await refused(anon.rpc('delete_account'));

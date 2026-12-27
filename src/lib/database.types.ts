@@ -35,7 +35,13 @@ export type Database = {
                     "art"?: Json | null,"days"?: number | null,"description"?: string,"ends_on"?: string | null,"from_time"?: string | null,"id"?: string,"kind"?: string | null,"mountains"?: string[] | null,"name"?: string,"pack_id"?: string | null,"season"?: string | null,"sprite"?: string,"starts_on"?: string | null,"to_time"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "badges_pack_id_fkey"
+      columns: ["pack_id"]
+isOneToOne: false
+      referencedRelation: "packs"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"check_ins": {
                   Row: {
@@ -95,6 +101,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gear": {
+                  Row: {
+                    "art": Json,"id": string,"name": string,"pack_id": string,"rarity": string,"slot": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "art": Json,"id": string,"name": string,"pack_id": string,"rarity": string,"slot": string
+                  }
+                  Update: {
+                    "art"?: Json,"id"?: string,"name"?: string,"pack_id"?: string,"rarity"?: string,"slot"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gear_pack_id_fkey"
+      columns: ["pack_id"]
+isOneToOne: false
+      referencedRelation: "packs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"geofences": {
                   Row: {
                     "area": unknown,"badge_id": string | null,"id": string,"kind": string,"mountain": string,"name": string
@@ -151,6 +177,20 @@ isOneToOne: true
                   }
                   Update: {
                     "id"?: string,"lat"?: number,"lng"?: number,"name"?: string,"place"?: string,"radius_m"?: number,"timezone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"packs": {
+                  Row: {
+                    "art": Json,"description": string,"id": string,"name": string,"starts_on": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "art": Json,"description": string,"id": string,"name": string,"starts_on"?: string | null
+                  }
+                  Update: {
+                    "art"?: Json,"description"?: string,"id"?: string,"name"?: string,"starts_on"?: string | null
                   }
                   Relationships: [
                     
@@ -268,6 +308,45 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+
+                  ]
+                },"trades": {
+                  Row: {
+                    "accepted_at": string | null,"created_at": string,"from_id": string,"give_gear": string,"id": string,"to_id": string,"want_gear": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"created_at"?: string,"from_id": string,"give_gear": string,"id"?: string,"to_id": string,"want_gear"?: string | null
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"created_at"?: string,"from_id"?: string,"give_gear"?: string,"id"?: string,"to_id"?: string,"want_gear"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trades_from_id_fkey"
+      columns: ["from_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trades_give_gear_fkey"
+      columns: ["give_gear"]
+isOneToOne: false
+      referencedRelation: "gear"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trades_to_id_fkey"
+      columns: ["to_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trades_want_gear_fkey"
+      columns: ["want_gear"]
+isOneToOne: false
+      referencedRelation: "gear"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"trail_maps": {
                   Row: {
@@ -309,13 +388,74 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_gear": {
+                  Row: {
+                    "count": number,"gear_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count"?: number,"gear_id": string,"user_id": string
+                  }
+                  Update: {
+                    "count"?: number,"gear_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_gear_gear_id_fkey"
+      columns: ["gear_id"]
+isOneToOne: false
+      referencedRelation: "gear"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_gear_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_packs": {
+                  Row: {
+                    "badge_id": string,"created_at": string,"id": string,"opened_at": string | null,"pack_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "badge_id": string,"created_at"?: string,"id"?: string,"opened_at"?: string | null,"pack_id": string,"user_id": string
+                  }
+                  Update: {
+                    "badge_id"?: string,"created_at"?: string,"id"?: string,"opened_at"?: string | null,"pack_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_packs_badge_id_fkey"
+      columns: ["badge_id"]
+isOneToOne: false
+      referencedRelation: "badges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_packs_pack_id_fkey"
+      columns: ["pack_id"]
+isOneToOne: false
+      referencedRelation: "packs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_packs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "block_rider":
+            "accept_trade":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"block_rider":
 { Args: { "p_id": string }; Returns: undefined
                            },
 "can_see_profile":
@@ -344,6 +484,9 @@ isOneToOne: false
 { Args: { "p_lat": number,"p_limit"?: number,"p_lng": number }; Returns: {
               "id": string,"lat": number,"lng": number,"mountain": string,"name": string,"radius_m": number
             }[]
+                           },
+"open_pack":
+{ Args: { "p_id": string }; Returns: string[]
                            },
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined

@@ -9,6 +9,7 @@ const demo = (file) => path.join(__dirname, 'demo', file);
 
 const MODULES = {
   'expo-router/entry': demo('entry.tsx'),
+  'expo-file-system': demo('files.ts'),
   'expo-location': demo('phone.ts'),
   'expo-task-manager': demo('phone.ts'),
   'expo-notifications': demo('phone.ts'),
