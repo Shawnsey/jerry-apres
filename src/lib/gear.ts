@@ -33,4 +33,4 @@ export const unopenedPacks = (userId: string) =>
 export const openPack = async (id: string) => pieces(await must(supabase.rpc('open_pack', { p_id: id })));
 
 /** Open offers, to you and from you. */
-export const myTrades = () => must(supabase.from('trades').select().is('accepted_at', null)) as Promise<Trade[]>;
+export const myTrades = () => must(supabase.from('trades').select()) as Promise<Trade[]>;
