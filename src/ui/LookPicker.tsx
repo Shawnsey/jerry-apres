@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 
 import art from '../../avatar/avatar';
 import type { Gear } from '../lib/gear';
-import { Choices } from '.';
+import { Choices, Dropdown } from '.';
 
 export type Rider = 'ski' | 'snowboard';
 export type Look = ReturnType<typeof art.normalizeLook>;
@@ -32,7 +32,7 @@ function GearRow({ slot, label, none, gear, worn, onWear }: { slot: string; labe
   if (!mine.length) return null;
   const { [slot]: _off, ...rest } = worn;
   return (
-    <Choices label={label} value={worn[slot] ?? ''} onChange={(id) => onWear(id ? { ...rest, [slot]: id } : rest)}
+    <Dropdown label={label} value={worn[slot] ?? ''} onChange={(id) => onWear(id ? { ...rest, [slot]: id } : rest)}
       options={[{ value: '', label: none }, ...mine.map((g) => ({ value: g.id, label: g.name }))]} />
   );
 }

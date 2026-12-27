@@ -8,7 +8,7 @@ import { myTrades, wardrobe, type Owned, type Trade } from '../../src/lib/gear';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
 import { message, must, useLoad } from '../../src/lib/useLoad';
-import { Button, Choices, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
+import { Button, Dropdown, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
 import { GearCard } from '../../src/ui/GearCard';
 import { space } from '../../src/ui/theme';
 
@@ -74,7 +74,7 @@ export default function TradeScreen() {
     </View>
   );
 
-  // A piece can be traded away while its chip is still picked.
+  // A piece can be traded away while it is still picked.
   const giving = data?.mine.some((g) => g.id === give) ? give : null;
   const wanting = data?.theirs.some((g) => g.id === want) ? want : GIFT;
 
@@ -108,8 +108,8 @@ export default function TradeScreen() {
           <Txt kind="heading">Offer {data.name} a trade</Txt>
           {data.mine.length ? (
             <>
-              <Choices label="You give" value={giving} onChange={setGive} options={options(data.mine)} />
-              <Choices label="You get" value={wanting} onChange={setWant}
+              <Dropdown label="You give" value={giving} onChange={setGive} options={options(data.mine)} />
+              <Dropdown label="You get" value={wanting} onChange={setWant}
                 options={[{ value: GIFT, label: 'Nothing' }, ...options(data.theirs.filter((g) => g.id !== giving))]} />
               {giving ? swap(['You give', giving], ['You get', wanting || null]) : null}
               <Button label={wanting ? 'Send offer' : 'Send gift'} disabled={!giving} busy={busy === 'send'}
