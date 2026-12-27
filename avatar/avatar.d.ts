@@ -8,7 +8,8 @@ declare const avatar: {
   PALETTE: Record<string, string>;
   LAYERS: Record<string, Layer>;
   ORDER: string[];
-  IDLE: { fps: number; frames: Record<string, number>[] };
+  MOVES: Record<string, { fps: number; frames: Record<string, [number, number]>[] }>;
+  REACH: number;
   SHADES: Record<string, string[]>;
   SKINS: Record<string, string[]>;
   DEFAULT_LOOK: Record<Part, string>;
@@ -18,6 +19,7 @@ declare const avatar: {
   normalizeLook(look: unknown): Record<Part, string>;
   tones(shades: string[]): string[];
   paletteFor(look: unknown): Record<string, string>;
+  randomMove(last?: string): string;
   orderFor(riderType?: string): string[];
 };
 declare namespace avatar {

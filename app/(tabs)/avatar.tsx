@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import art from '../../avatar/avatar';
@@ -15,6 +15,8 @@ export default function AvatarScreen() {
   const { profile, reload } = useSession();
   const [look, setLook] = useState(() => art.normalizeLook(profile!.avatar));
   const [rider, setRider] = useState(profile!.rider_type as Rider);
+  const [move, setMove] = useState('nod');
+  useFocusEffect(useCallback(() => setMove(art.randomMove), [])); // tabs stay mounted, so pick on every visit
   const [picked, setPicked] = useState<Worn>(() => art.gearOf(profile!.avatar));
   const { data, error: loadError, reload: reloadGear } = useLoad(async () => {
     const [gear, packs] = await Promise.all([wardrobe(profile!.id), unopenedPacks(profile!.id)]);
@@ -51,7 +53,7 @@ export default function AvatarScreen() {
       header={
         <>
           <View style={{ alignItems: 'center' }}>
-            <Avatar look={{ ...look, gear: worn }} riderType={rider} size={size} animate label="Your rider" />
+            <Avatar look={{ ...look, gear: worn }} riderType={rider} size={size} animate move={move} label="Your rider" />
           </View>
           <Button label={changed ? 'Save' : 'Saved'} disabled={!changed} busy={busy} onPress={save} />
           <ErrorNote error={error} />

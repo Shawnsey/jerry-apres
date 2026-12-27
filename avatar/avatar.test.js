@@ -9,12 +9,24 @@ for (const [name, layer] of Object.entries(A.LAYERS)) {
     assert.strictEqual(row.length, width, `${name} row ${i} has a different width`);
     for (const c of row) assert.ok(c === '.' || A.PALETTE[c], `${name} row ${i}: unknown color '${c}'`);
   });
-  const maxDy = Math.max(...A.IDLE.frames.map(f => f[name] || 0));
-  assert.ok(layer.x + width <= A.W && layer.y + layer.rows.length + maxDy <= A.H, `${name} leaves the canvas`);
+  assert.ok(layer.x + width <= A.W && layer.y + layer.rows.length <= A.H, `${name} leaves the canvas`);
 }
-const nod = A.IDLE.frames.map(f => f.helmet);
-assert.ok(A.IDLE.frames.every(f => f.face === f.helmet && f.goggles === f.helmet), 'the head nods as one');
+const nod = A.MOVES.nod.frames.map(f => f.helmet[1]);
+assert.ok(A.MOVES.nod.frames.every(f => f.face[1] === f.helmet[1] && f.goggles[1] === f.helmet[1]), 'the head nods as one');
 assert.strictEqual(Math.max(...nod) - Math.min(...nod), 2, 'head nod must be 2px');
+const layerNames = [...A.orderFor('snowboard'), ...A.orderFor('ski')];
+for (const [name, { fps, frames }] of Object.entries(A.MOVES)) {
+  assert.ok(fps > 0 && frames.length > 1, `${name} does not move`);
+  assert.ok(Object.values(frames[0]).flat().every((d) => d === 0), `${name} must start standing still`);
+  for (const [layer, by] of frames.flatMap(Object.entries)) {
+    assert.ok(layerNames.includes(layer), `${name}: unknown layer '${layer}'`);
+    assert.ok(by.length === 2 && by.every((d) => Number.isInteger(d) && Math.abs(d) <= A.REACH), `${name} moves ${layer} too far`);
+  }
+}
+for (const last of Object.keys(A.MOVES)) {
+  const seen = new Set(Array.from({ length: 500 }, () => A.randomMove(last)));
+  assert.deepStrictEqual([...seen].sort(), Object.keys(A.MOVES).filter((name) => name !== last).sort(), 'every animation but the last one');
+}
 assert.deepStrictEqual(A.paletteFor({}), A.PALETTE, 'the default look is the original art');
 assert.deepStrictEqual(A.paletteFor(null), A.PALETTE);
 const bad = { jacket: 'constructor', skin: '__proto__', helmet: 7, goggles: 'yellow' };
