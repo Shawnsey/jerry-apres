@@ -2,12 +2,12 @@ import { createAudioPlayer } from 'expo-audio';
 import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { signOut } from '../src/lib/auth';
+import { confirmSignOut, signOut } from '../src/lib/auth';
 import { refreshCatalog, useCatalogState } from '../src/lib/catalog';
 import { useDeviceSettings } from '../src/lib/deviceSettings';
 import { getSharing, refreshGeofences } from '../src/lib/location';
@@ -48,10 +48,10 @@ function Music() {
 }
 
 function Navigator() {
-  const { session, profile, pushToken, error, reload } = useSession();
+  const { signedIn, profile, pushToken, error, reload } = useSession();
   const catalog = useCatalogState();
-  const signedIn = Boolean(session);
-  const onboarded = signedIn && Boolean(profile?.onboarded_at);
+  const [leaving, setLeaving] = useState(false);
+  const onboarded = Boolean(signedIn) && Boolean(profile?.onboarded_at);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -71,14 +71,14 @@ function Navigator() {
     return () => sub.remove();
   }, [onboarded]);
 
-  if (session === undefined) return <Loading />;
-  if (signedIn && (!profile || !catalog.data)) {
-    const problem = error ?? catalog.error;
+  if (signedIn !== false && (!profile || !catalog.data)) {
+    const problem = error ?? (signedIn && catalog.error);
     if (!problem) return <Loading />;
     return (
       <Screen title="No signal?">
         <ErrorNote error={problem} retry={() => { reload(); refreshCatalog(); }} />
-        <Button label="Log out" kind="quiet" onPress={() => signOut(pushToken)} />
+        <Button label="Log out" kind="quiet" busy={leaving}
+          onPress={() => confirmSignOut(() => { setLeaving(true); signOut(pushToken).finally(() => setLeaving(false)); })} />
       </Screen>
     );
   }
@@ -89,7 +89,7 @@ function Navigator() {
       <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !onboarded} redirectTo={signedIn ? '/' : '/sign-in'}>
+      <Stack.Protected guard={Boolean(signedIn) && !onboarded} redirectTo={signedIn ? '/' : '/sign-in'}>
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={onboarded} redirectTo={signedIn ? '/onboarding' : '/sign-in'}>

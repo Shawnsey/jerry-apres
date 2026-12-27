@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { PixelRatio } from 'react-native';
+import { PixelRatio, useWindowDimensions } from 'react-native';
 
 import { pixelSize } from '../../src/pixel/art';
 import { Sprite } from '../../src/pixel/PixelArt';
@@ -26,7 +26,14 @@ const TABS = [
   ['settings', 'Settings', 'gear'],
 ] as const;
 
+const LONGEST = 51; // "Settings" at size 8
+
 export default function TabsLayout() {
+  // As big as fits a tab, up to a third over size 8, on whole screen pixels.
+  const { width } = useWindowDimensions();
+  const density = PixelRatio.get();
+  const label = (8 * Math.max(density, Math.floor(density * Math.min(4 / 3, width / TABS.length / LONGEST)))) / density;
+  const wide = Math.ceil((LONGEST * label) / 8);
   return (
     // Tabs are peers switched all day: no animation (emil:animate-expo).
     <Tabs
@@ -37,7 +44,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: color.yellow,
         tabBarInactiveTintColor: color.muted,
         tabBarStyle: { backgroundColor: color.ink, borderTopColor: color.edge, borderTopWidth: 4 },
-        tabBarLabelStyle: { fontFamily: font.pixel, fontSize: 8 },
+        tabBarLabelStyle: { fontFamily: font.pixel, fontSize: label, width: wide, maxWidth: wide, textAlign: 'center' }, // a set width, or the button's padding cuts "Settings"
       }}
     >
       {TABS.map(([name, title, icon]) => (

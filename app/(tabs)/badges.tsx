@@ -18,13 +18,21 @@ export default function Badges() {
   const season = seasonOn(seasons, today);
   const next = seasons.find((s) => s.starts_on > today);
   const lists = earned && sortBadges(badges, season, earned, today);
+  const newest = earned ? badges.filter((b) => earned.has(b.id)).sort((a, b) => earned.get(b.id)!.localeCompare(earned.get(a.id)!)).slice(0, 2) : [];
   const count = (list: typeof badges) => `${list.filter((b) => earned?.has(b.id)).length} of ${list.length} earned`;
 
   return (
-    <Screen title="Badges" onRefresh={reload} refreshing={loading && Boolean(earned)}>
+    <Screen title="Badges" onRefresh={reload}>
       <ErrorNote error={error} retry={reload} />
       {earned && lists ? (
         <>
+          {newest.length ? (
+            <>
+              <Txt kind="heading">Latest</Txt>
+              <Txt kind="muted">{`${earned.size} ${earned.size === 1 ? 'badge' : 'badges'} earned so far.`}</Txt>
+              <BadgeGrid badges={newest} earned={earned} />
+            </>
+          ) : null}
           {season ? (
             <>
               <PixelBox>

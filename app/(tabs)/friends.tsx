@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { myTrades } from '../../src/lib/gear';
 import { friends, type Friend } from '../../src/lib/riders';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
-import { message, must, useLoad } from '../../src/lib/useLoad';
+import { must, useLoad } from '../../src/lib/useLoad';
 import { Avatar } from '../../src/pixel/Avatar';
 import { Button, ErrorNote, Input, Loading, PixelBox, Screen, Txt } from '../../src/ui';
 import { space } from '../../src/ui/theme';
+import { useAction } from '../../src/ui/useAction';
 
 type Found = { id: string; username: string; display_name: string; rider_type: string };
 
@@ -18,22 +19,11 @@ export default function Friends() {
   const me = profile!.id;
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Found | 'none' | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, run: act, note } = useAction();
   const { data: loaded, error, loading, reload } = useLoad(() => Promise.all([friends(), myTrades()]), [me]);
   const [data, trades] = loaded ?? [];
 
-  const run = async (name: string, job: () => Promise<unknown>) => {
-    setBusy(name);
-    setFailed(null);
-    try {
-      await job();
-      await reload();
-    } catch (e) {
-      setFailed(message(e));
-    }
-    setBusy(null);
-  };
+  const run = (name: string, job: () => Promise<unknown>, done?: string) => act(name, async () => { await job(); await reload(); return done; });
 
   const search = () => run('search', async () => {
     const [rider] = await must(supabase.rpc('find_rider', { p_username: query }));
@@ -51,6 +41,12 @@ export default function Friends() {
     must(supabase.from('friendships').update({ status: 'ignored' }).eq('requester_id', other).eq('addressee_id', me).select());
   const request = (other: string) =>
     must(supabase.from('friendships').insert({ requester_id: me, addressee_id: other }).select());
+
+  const block = (f: Friend) =>
+    Alert.alert(`Block ${f.display_name}?`, "They won't be able to find you or send requests.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: () => run(`block ${f.other_id}`, async () => supabase.rpc('block_rider', { p_id: f.other_id }).throwOnError()) },
+    ]);
 
   const by = (test: (f: Friend) => boolean) => data?.filter(test) ?? [];
   const incoming = by((f) => f.status === 'pending' && f.incoming);
@@ -75,7 +71,7 @@ export default function Friends() {
   );
 
   return (
-    <Screen title="Friends" onRefresh={reload} refreshing={loading && Boolean(data)}>
+    <Screen title="Friends" onRefresh={reload} note={note}>
       <Txt kind="muted">Your username is @{profile!.username}</Txt>
       <Input label="Find a rider by username" value={query} onChangeText={(t) => { setQuery(t.toLowerCase()); setFound(null); }}
         autoCapitalize="none" autoCorrect={false} maxLength={20} returnKeyType="search" onSubmitEditing={search} />
@@ -91,7 +87,7 @@ export default function Friends() {
             true) // opens the profile; a private one says so
         : null}
 
-      <ErrorNote error={failed ?? error} retry={reload} />
+      <ErrorNote error={error} retry={reload} />
       {!data && loading ? <Loading /> : null}
 
       {incoming.length ? <Txt kind="heading">Requests</Txt> : null}
@@ -100,8 +96,9 @@ export default function Friends() {
         <>
           <Button label="Accept" busy={busy === f.other_id} onPress={() => run(f.other_id, () => accept(f.other_id))} />
           <View style={styles.buttons}>
-            <Button style={styles.fill} label="Ignore" kind="quiet" onPress={() => run(f.other_id, () => ignore(f.other_id))} />
-            <Button style={styles.fill} label="Block" kind="danger" onPress={() => run(f.other_id, async () => supabase.rpc('block_rider', { p_id: f.other_id }).throwOnError())} />
+            <Button style={styles.fill} label="Ignore" kind="quiet" busy={busy === `ignore ${f.other_id}`}
+              onPress={() => run(`ignore ${f.other_id}`, () => ignore(f.other_id), "Ignored. They won't be told. Search their username if you change your mind.")} />
+            <Button style={styles.fill} label="Block" kind="danger" busy={busy === `block ${f.other_id}`} onPress={() => block(f)} />
           </View>
         </>
       )))}

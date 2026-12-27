@@ -2,6 +2,7 @@
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import * as WebBrowser from 'expo-web-browser';
+import { Alert } from 'react-native';
 
 import { clearPending } from './badges';
 import { setDeviceSettings } from './deviceSettings';
@@ -57,13 +58,22 @@ async function forgetDevice() {
   await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
 }
 
+export const confirmSignOut = (go: () => void) =>
+  Alert.alert('Log out?', "This logs out all your phones. To get back in you'll need signal and a new code by email.", [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Log out', style: 'destructive', onPress: go },
+  ]);
+
+/** Gives up waiting, with null, so a weak signal can't hold up logging out. */
+const briefly = <T,>(job: PromiseLike<T>) => Promise.race([job, new Promise<null>((r) => setTimeout(r, 5000, null))]);
+
 export async function signOut(pushToken: string | null) {
-  await stopAllLocation();
-  if (pushToken) await supabase.from('push_tokens').delete().eq('token', pushToken);
+  await briefly(stopAllLocation());
+  if (pushToken) await briefly(supabase.from('push_tokens').delete().eq('token', pushToken));
   await forgetDevice();
-  const { error } = await supabase.auth.signOut();
+  const done = await briefly(supabase.auth.signOut());
   // Offline: still forget the session on this phone.
-  if (error) await supabase.auth.signOut({ scope: 'local' });
+  if (!done || done.error) await supabase.auth.signOut({ scope: 'local' });
 }
 
 export async function deleteAccount() {

@@ -1,6 +1,5 @@
 // A friend (or a public profile): rider, badges and check-ins, as far as RLS allows.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { useCatalog } from '../../src/lib/catalog';
@@ -8,16 +7,17 @@ import { ago } from '../../src/lib/geo';
 import { recentCheckIns } from '../../src/lib/riders';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
-import { message, must, useLoad } from '../../src/lib/useLoad';
+import { must, useLoad } from '../../src/lib/useLoad';
 import { Avatar } from '../../src/pixel/Avatar';
 import { Button, ErrorNote, Loading, Screen, Txt } from '../../src/ui';
 import { BadgeGrid } from '../../src/ui/BadgeGrid';
+import { useAction } from '../../src/ui/useAction';
 
 export default function FriendScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useSession().profile!.id;
   const catalog = useCatalog();
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, run, note } = useAction();
   const { data, error, loading, reload } = useLoad(async () => {
     // No row means RLS hides it.
     const { data: rider } = await supabase.from('profiles').select().eq('id', id).maybeSingle().throwOnError();
@@ -38,19 +38,19 @@ export default function FriendScreen() {
       {
         text: title,
         style: 'destructive',
-        onPress: async () => {
+        onPress: () => run(title, async () => {
           const { error: e } = await action();
-          if (e) setFailed(message(e));
-          else router.back();
-        },
+          if (e) throw e;
+          router.back();
+        }),
       },
     ]);
 
   const rider = data?.rider;
   const badges = catalog.badges.filter((b) => data?.earned?.has(b.id));
   return (
-    <Screen edges={['bottom', 'left', 'right']} onRefresh={reload} refreshing={loading && Boolean(data)}>
-      <ErrorNote error={failed ?? error} retry={reload} />
+    <Screen edges={['bottom', 'left', 'right']} onRefresh={reload} note={note}>
+      <ErrorNote error={error} retry={reload} />
       {!data && loading ? <Loading /> : null}
       {data && !rider ? <Txt>This rider&apos;s profile is private.</Txt> : null}
       {rider ? (
@@ -71,10 +71,10 @@ export default function FriendScreen() {
             <Txt key={c.created_at + c.geofences?.name}>{c.geofences?.name}, {c.mountains?.name} · {ago(c.created_at)}</Txt>
           )) : <Txt kind="muted">Nothing to show.</Txt>}
 
-          {data.isFriend ? <Button label="Remove friend" kind="quiet" onPress={() => confirm('Remove friend', `You and ${rider.display_name} will no longer see each other.`, () =>
+          {data.isFriend ? <Button label="Remove friend" kind="quiet" busy={busy === 'Remove friend'} onPress={() => confirm('Remove friend', `You and ${rider.display_name} will no longer see each other.`, () =>
             supabase.from('friendships').delete()
               .or(`and(requester_id.eq.${me},addressee_id.eq.${id}),and(requester_id.eq.${id},addressee_id.eq.${me})`))} /> : null}
-          <Button label="Block" kind="danger" onPress={() => confirm('Block', `${rider.display_name} won't be able to find you or send requests.`, () =>
+          <Button label="Block" kind="danger" busy={busy === 'Block'} onPress={() => confirm('Block', `${rider.display_name} won't be able to find you or send requests.`, () =>
             supabase.rpc('block_rider', { p_id: id }))} />
         </>
       ) : null}
