@@ -17,7 +17,7 @@ const isOn = (b: Badge, today: string) => (!b.starts_on || b.starts_on <= today)
 export const eventsOn = (badges: Badge[], season: Season | undefined, today: string) =>
   badges.filter((b) => season && b.season === season.id && b.ends_on !== season.ends_on && isOn(b, today)).sort(byEnd);
 
-const byEnd = (a: Badge, b: Badge) => (a.ends_on ?? '9').localeCompare(b.ends_on ?? '9');
+const byEnd = (a: Badge, b: Badge) => (a.ends_on ?? '9').localeCompare(b.ends_on ?? '9') || (a.days ?? 0) - (b.days ?? 0);
 const byStart = (a: Badge, b: Badge) => (a.starts_on ?? '').localeCompare(b.starts_on ?? '');
 
 /** The Badges screen's sections: this season by what to do next, the always-on ones, and trophies from past seasons. */

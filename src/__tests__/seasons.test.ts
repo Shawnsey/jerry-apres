@@ -9,6 +9,7 @@ const seasons: Season[] = [
 const badge = (id: string, season: string | null, starts_on: string | null, ends_on: string | null): Badge => ({ id, name: id, description: '', season, starts_on, ends_on });
 const badges = [
   badge('always', null, null, null),
+  { ...badge('ten-days', 'one', '2026-11-15', '2027-11-14'), days: 10 },
   badge('all-season', 'one', '2026-11-15', '2027-11-14'),
   badge('over', 'one', '2026-12-31', '2027-01-03'),
   badge('later', 'one', '2027-04-03', '2027-04-11'),
@@ -26,7 +27,7 @@ test('a season covers its first and last day', () => {
 
 test('badges come in the order to do them', () => {
   const lists = sortBadges(badges, seasons[0], new Map([['won', '2027-01-17'], ['old', '2027-11-26']]), '2027-02-13');
-  expect(ids(lists.season)).toEqual(['now', 'all-season', 'later', 'won', 'over']);
+  expect(ids(lists.season)).toEqual(['now', 'all-season', 'ten-days', 'later', 'won', 'over']);
   expect(ids(lists.always)).toEqual(['always']);
   expect(ids(lists.past)).toEqual(['old']);
 });
@@ -38,7 +39,7 @@ test('only short badges count as events', () => {
 });
 
 test('the dates are worded for today', () => {
-  const now = badges[4];
+  const now = badges.find((b) => b.id === 'now')!;
   expect(whenToEarn(now, '2027-02-01')).toMatch(/12.*15/);
   expect(whenToEarn(now, '2027-02-13')).toMatch(/^Now until .*15/);
   expect(whenToEarn(now, '2027-02-15')).toBe('Last day');

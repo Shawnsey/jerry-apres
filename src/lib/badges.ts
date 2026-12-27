@@ -8,7 +8,7 @@ export type BadgeArt = { rows: string[]; palette: Record<string, string>; locked
 export type Badge = {
   id: string; name: string; description: string; art?: BadgeArt | null;
   /** Null for badges that are always on. */
-  season?: string | null; starts_on?: string | null; ends_on?: string | null;
+  season?: string | null; starts_on?: string | null; ends_on?: string | null; days?: number | null;
 };
 
 const KEY = 'pending-badges';
