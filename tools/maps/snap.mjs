@@ -1,17 +1,18 @@
 // Turns the generated art into the app's maps (ADR-0003): snap to the game
 // palette, shrink to a 480x320 pixel grid, and write the pictures to supabase/maps
 // (uploaded to the "maps" storage bucket) and the migration that points at them.
-//   node tools/maps/snap.mjs <folder with blue.png and loon.png from Higgsfield>
+//   node tools/maps/snap.mjs <folder with a <mountain>.png from Higgsfield or draw-trailmap.mjs>
+// Only the mountains in the folder change.
 // The region map is drawn here from coordinates, so it needs no art.
 // Once that migration is merged, point MIGRATION at a new file name so it applies again.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 
 const brand = createRequire(import.meta.url)('../../brand/colors.js');
-const MIGRATION = 'supabase/migrations/20261226000003_trail_maps.sql';
+const MIGRATION = 'supabase/migrations/20261227300003_six_trail_maps.sql';
 const W = 480, H = 320;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -56,7 +57,7 @@ function shrink(src) {
 }
 
 const dir = process.argv[2];
-if (!dir) throw new Error('usage: node tools/maps/snap.mjs <folder with blue.png and loon.png>');
+if (!dir) throw new Error('usage: node tools/maps/snap.mjs <folder with a <mountain>.png for each new map>');
 mkdirSync('supabase/maps', { recursive: true });
 // Named after its contents: phones keep a map until its path changes.
 const save = (id, png) => {
@@ -68,7 +69,7 @@ const save = (id, png) => {
 
 const base = JSON.parse(readFileSync('tools/maps/base-control-points.json', 'utf8'));
 const maps = {};
-for (const id of ['blue', 'loon']) {
+for (const id of Object.keys(base).filter((id) => existsSync(join(dir, `${id}.png`)))) {
   const src = PNG.sync.read(readFileSync(join(dir, `${id}.png`)));
   // Higgsfield kept the base map's framing, so its control points carry over.
   // If a new render drifts, re-pick them with tools/maps/control-points.html.
@@ -78,7 +79,7 @@ for (const id of ['blue', 'loon']) {
   };
 }
 
-// Region map: a plain lat/lng grid over the two resorts and the cities between.
+// Region map: a plain lat/lng grid over the resorts and the cities between.
 const WEST = -77, EAST = -69.5, SOUTH = 39.4, NORTH = 45.4;
 const RW = 240, RH = 256;
 const px = (lng) => ((lng - WEST) / (EAST - WEST)) * RW;
@@ -111,7 +112,8 @@ const sprite = (cx, cy, rows, colors) => rows.forEach((row, ry) => [...row].forE
 }));
 const PEAK = ['.....K.....', '....KWK....', '...KWWWK...', '..KWKWKWK..', '..KPPPPPK..', '.KPPPPPPPK.', 'KPPPPPPPPPK', 'KKKKKKKKKKK'];
 const CITY = ['KKKKK', 'KYKYK', 'KKKKK', 'KYKYK', 'KKKKK'];
-for (const [lng, lat] of [[-75.515, 40.815], [-71.636, 44.046]]) {
+// North to south, so a peak never hides the top of one below it.
+for (const { lng, lat } of Object.values(base).map((p) => p[1]).sort((a, b) => b.lat - a.lat)) {
   sprite(px(lng), py(lat), PEAK, { K: brand.ink, W: brand.offWhite, P: brand.purple });
 }
 for (const [lng, lat] of [[-75.16, 39.95], [-74.0, 40.71], [-71.06, 42.36]]) {
@@ -133,5 +135,8 @@ on conflict (id) do update set path = excluded.path, width = excluded.width,
   height = excluded.height, control_points = excluded.control_points;
 `);
 // The browser demo has no database.
-writeFileSync(new URL('../../demo/maps.json', import.meta.url), `${JSON.stringify(Object.entries(maps).map(([id, { controlPoints, ...m }]) => ({ id, ...m, control_points: controlPoints })))}\n`);
+const DEMO = new URL('../../demo/maps.json', import.meta.url);
+const changed = Object.entries(maps).map(([id, { controlPoints, ...m }]) => ({ id, ...m, control_points: controlPoints }));
+const kept = JSON.parse(readFileSync(DEMO, 'utf8')).filter((m) => !maps[m.id]);
+writeFileSync(DEMO, `${JSON.stringify([...kept, ...changed])}\n`);
 console.log(`wrote supabase/maps and ${MIGRATION}`);

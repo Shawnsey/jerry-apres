@@ -1,5 +1,7 @@
 // A pretend phone: GPS that is wherever the demo bar says, with working
 // geofences and background updates, and notifications that go nowhere.
+import added from './mountains.json';
+
 type Task = (body: { data: unknown; error: null }) => Promise<void>;
 type Region = { identifier: string; latitude: number; longitude: number; radius: number };
 
@@ -12,6 +14,9 @@ export const PLACES = [
   { id: 'loon-base', group: 'Loon', name: 'Base area', lat: 44.055, lng: -71.632 },
   { id: 'loon-summit', group: 'Loon', name: 'Summit', lat: 44.03778, lng: -71.62729 },
   { id: 'loon-apres', group: 'Loon', name: 'Octagon Lodge', lat: 44.0565, lng: -71.6297 },
+  ...added.geofences.map((g) => ({
+    id: g.id, group: added.mountains.find((m) => m.id === g.mountain)!.name, name: g.name, lat: (g.south + g.north) / 2, lng: (g.west + g.east) / 2,
+  })),
 ];
 
 let here = PLACES[1];

@@ -72,5 +72,227 @@
    "x": 0.8672,
    "y": 0.4247
   }
+ ],
+ "camelback": [
+  {
+   "name": "Main Lodge",
+   "lat": 41.05154,
+   "lng": -75.35577,
+   "x": 0.6347,
+   "y": 0.6921
+  },
+  {
+   "name": "Black Bear 6 top",
+   "lat": 41.043714,
+   "lng": -75.357668,
+   "x": 0.7046,
+   "y": 0.1185
+  },
+  {
+   "name": "Stevenson Express top",
+   "lat": 41.043872,
+   "lng": -75.347682,
+   "x": 0.3366,
+   "y": 0.13
+  },
+  {
+   "name": "Stevenson Express bottom",
+   "lat": 41.051126,
+   "lng": -75.348245,
+   "x": 0.3573,
+   "y": 0.6618
+  },
+  {
+   "name": "Meadows top",
+   "lat": 41.0472,
+   "lng": -75.35903,
+   "x": 0.7548,
+   "y": 0.374
+  }
+ ],
+ "elk": [
+  {
+   "name": "Base lodge",
+   "lat": 41.72328,
+   "lng": -75.55343,
+   "x": 0.385,
+   "y": 0.6695
+  },
+  {
+   "name": "East Chair top",
+   "lat": 41.71578,
+   "lng": -75.56,
+   "x": 0.5401,
+   "y": 0.3136
+  },
+  {
+   "name": "North Chair bottom",
+   "lat": 41.72462,
+   "lng": -75.55745,
+   "x": 0.4799,
+   "y": 0.7331
+  },
+  {
+   "name": "North Chair top",
+   "lat": 41.71614,
+   "lng": -75.56146,
+   "x": 0.5746,
+   "y": 0.3307
+  },
+  {
+   "name": "Cable tow bottom",
+   "lat": 41.71587,
+   "lng": -75.55339,
+   "x": 0.3841,
+   "y": 0.3179
+  }
+ ],
+ "creek": [
+  {
+   "name": "Red Tail Lodge",
+   "lat": 41.19075,
+   "lng": -74.50515,
+   "x": 0.351,
+   "y": 0.8525
+  },
+  {
+   "name": "Vernon Peak (Cabriolet top)",
+   "lat": 41.181,
+   "lng": -74.50295,
+   "x": 0.3204,
+   "y": 0.5818
+  },
+  {
+   "name": "Granite Peak Quad top",
+   "lat": 41.1764,
+   "lng": -74.5108,
+   "x": 0.4298,
+   "y": 0.4541
+  },
+  {
+   "name": "South Peak Express top",
+   "lat": 41.16436,
+   "lng": -74.52288,
+   "x": 0.5981,
+   "y": 0.1199
+  },
+  {
+   "name": "South Lodge",
+   "lat": 41.17881,
+   "lng": -74.53091,
+   "x": 0.71,
+   "y": 0.521
+  }
+ ],
+ "attitash": [
+  {
+   "name": "Attitash Base Lodge",
+   "lat": 44.08275,
+   "lng": -71.22947,
+   "x": 0.3701,
+   "y": 0.8489
+  },
+  {
+   "name": "Attitash summit (Mountaineer top)",
+   "lat": 44.0687,
+   "lng": -71.21968,
+   "x": 0.1777,
+   "y": 0.2723
+  },
+  {
+   "name": "Bear Peak (Flying Bear top)",
+   "lat": 44.06513,
+   "lng": -71.24416,
+   "x": 0.6588,
+   "y": 0.1258
+  },
+  {
+   "name": "Flying Bear bottom",
+   "lat": 44.07813,
+   "lng": -71.24956,
+   "x": 0.7649,
+   "y": 0.6593
+  },
+  {
+   "name": "Flying Yankee top",
+   "lat": 44.07513,
+   "lng": -71.22587,
+   "x": 0.2994,
+   "y": 0.5362
+  }
+ ],
+ "killington": [
+  {
+   "name": "K-1 Lodge",
+   "lat": 43.61707,
+   "lng": -72.80369,
+   "x": 0.6418,
+   "y": 0.6209
+  },
+  {
+   "name": "Killington Peak (K-1 Gondola top)",
+   "lat": 43.60474,
+   "lng": -72.81869,
+   "x": 0.7898,
+   "y": 0.3688
+  },
+  {
+   "name": "Ramshead Express top",
+   "lat": 43.62551,
+   "lng": -72.81993,
+   "x": 0.802,
+   "y": 0.7935
+  },
+  {
+   "name": "Bear Mountain Lodge",
+   "lat": 43.60204,
+   "lng": -72.78356,
+   "x": 0.4431,
+   "y": 0.3136
+  },
+  {
+   "name": "Skyeship Lodge",
+   "lat": 43.61442,
+   "lng": -72.75671,
+   "x": 0.1782,
+   "y": 0.5667
+  }
+ ],
+ "hunter": [
+  {
+   "name": "Base Lodge",
+   "lat": 42.20454,
+   "lng": -74.21085,
+   "x": 0.1669,
+   "y": 0.557
+  },
+  {
+   "name": "Summit (Kaatskill Flyer top)",
+   "lat": 42.20121,
+   "lng": -74.23064,
+   "x": 0.6292,
+   "y": 0.3995
+  },
+  {
+   "name": "Northern Express bottom",
+   "lat": 42.21027,
+   "lng": -74.23921,
+   "x": 0.8293,
+   "y": 0.828
+  },
+  {
+   "name": "Zephyr Express bottom",
+   "lat": 42.20311,
+   "lng": -74.24379,
+   "x": 0.9363,
+   "y": 0.4894
+  },
+  {
+   "name": "Otis top",
+   "lat": 42.19735,
+   "lng": -74.21084,
+   "x": 0.1667,
+   "y": 0.217
+  }
  ]
 }

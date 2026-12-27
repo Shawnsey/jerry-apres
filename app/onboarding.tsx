@@ -9,7 +9,7 @@ import { saveProfile, USERNAME } from '../src/lib/profile';
 import { useSession } from '../src/lib/session';
 import { message } from '../src/lib/useLoad';
 import { Avatar } from '../src/pixel/Avatar';
-import { Button, Choices, ErrorNote, Input, Screen, Txt } from '../src/ui';
+import { Button, Dropdown, ErrorNote, Input, Screen, Txt } from '../src/ui';
 import { LookPicker, RiderPicker, type Rider } from '../src/ui/LookPicker';
 
 export default function Onboarding() {
@@ -55,7 +55,7 @@ export default function Onboarding() {
       {username && !validName ? <Txt kind="muted">3-20 characters: a-z, 0-9 and _.</Txt> : null}
       <Input label="Name shown to friends" value={name} onChangeText={setName} maxLength={40} />
       <RiderPicker value={rider} onChange={setRider} />
-      <Choices label="Home mountain" value={home} options={mountainOptions(mountains)} onChange={setHome} />
+      <Dropdown label="Home mountain" value={home} options={mountainOptions(mountains)} onChange={setHome} />
       <LookPicker value={look} onChange={setLook} />
       <ErrorNote error={error} />
       <Button label="Drop in" busy={busy} disabled={!validName || !name.trim()} onPress={save} />

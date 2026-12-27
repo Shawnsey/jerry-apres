@@ -28,8 +28,11 @@ const MATERIALS = {
   // Season badges only.
   red: ['#ff7a6b', '#e0364a', '#96203f'],
   lime: ['#d4ff6a', '#86dc3a', '#3f9a3a'],
+  // Fur and antlers (tools/mountain-badges.mjs).
+  sand: ['#f7d9a4', '#dba965', '#9c6a3c'],
+  fur: ['#94705c', '#654539', '#3b282d'],
 };
-const LETTERS = 'abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&()*+';
+const LETTERS = 'abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&()*+,-/:;<=>?@';
 const KEYS = {};
 const palette = { z: AVATAR.z };
 Object.entries(MATERIALS).forEach(([name, shades], i) => {
@@ -61,6 +64,13 @@ const FRAMES = {
   shield: (x, y, sy) => Math.max(x * 1.08, y, sy > 0 ? x * 0.62 + sy * 0.98 : 0),
   ticket: (x, y) => Math.max(x, y * 1.12, 64 - Math.hypot(32 - x, y * 1.4) * 5.2, 64 - Math.hypot(33 - x, 29 - y) * 5),
   gem: (x, y, sy) => Math.max(x, y, sy < 0 ? (x + y) * 0.72 : x * 0.72 + sy * 0.86),
+  // One per mountain (tools/mountain-badges.mjs).
+  humps: (x, y, sy) => Math.max(x, y + (sy < 0 ? (x < 16 ? 9 : 11) * ((x - 16) / 16) ** 2 : 0), sy > 0 ? (x + y) * 0.6 : 0), // a camel's back
+  keystone: (x, y, sy) => Math.max(y, sy < -14 ? x : x * 1.1 + (sy + 14) * 0.16), // Pennsylvania's sign
+  arch: (x, y, sy) => (sy < 0 ? Math.hypot(x, y) : Math.max(x, y, (x + y) * 0.58)),
+  pentagon: (x, y, sy) => Math.max(sy, x * 0.72 - sy * 0.82 + 5.5, x * 0.98 + sy * 0.25),
+  claw: (x, y, sy) => Math.hypot(x, y) * (1.09 - 0.09 * Math.abs(1 - 2 * ((((Math.atan2(x, sy) / Math.PI) * 5) % 1 + 1) % 1))), // a burst
+  plaque: (x, y) => Math.max(x, y, Math.min(x, y) + 8), // a trail sign with cut corners
 };
 
 /** A framed scene: sky bands from top to bottom, then layers from back to front. */

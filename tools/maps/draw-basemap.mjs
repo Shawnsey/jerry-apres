@@ -1,26 +1,19 @@
 // Draws a rough top-down map of each resort from tools/data/resorts.json: the
 // reference image for the pixel-art trail map (ADR-0003). Summit is at the top,
-// so both launch resorts (which face north) are turned 180 degrees.
+// so the resorts (which mostly face north) are turned 180 degrees.
 //   node tools/maps/draw-basemap.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { LANDMARKS } from './landmarks.mjs';
+import { points, projection, resorts } from './project.mjs';
 
-const W = 1536, H = 1024, MARGIN = 90;
+const W = 1536, H = 1024;
 const DIFFICULTY = { novice: [46, 158, 79], easy: [46, 158, 79], intermediate: [45, 125, 255], advanced: [30, 26, 43], expert: [209, 26, 42] };
-const resorts = JSON.parse(readFileSync('tools/data/resorts.json', 'utf8'));
-const points = (g) => (g.type === 'LineString' ? g.coordinates : g.coordinates.flat());
 
 const controlPoints = {};
 for (const [id, features] of Object.entries(resorts)) {
-  const all = features.flatMap((f) => points(f.geometry));
-  const k = Math.cos((all[0][1] * Math.PI) / 180);
-  const flat = ([lng, lat]) => [-lng * k, lat]; // 180 degree turn: east is left, south is up
-  const xs = all.map((c) => flat(c)[0]), ys = all.map((c) => flat(c)[1]);
-  const minX = Math.min(...xs), minY = Math.min(...ys);
-  const scale = Math.min((W - 2 * MARGIN) / (Math.max(...xs) - minX), (H - 2 * MARGIN) / (Math.max(...ys) - minY));
-  const offX = (W - (Math.max(...xs) - minX) * scale) / 2, offY = (H - (Math.max(...ys) - minY) * scale) / 2;
-  const project = (c) => { const [x, y] = flat(c); return [offX + (x - minX) * scale, offY + (y - minY) * scale]; };
+  const at = projection(features);
+  const project = (c) => { const [x, y] = at(c); return [x * W, y * H]; };
 
   const png = new PNG({ width: W, height: H });
   const set = (x, y, [r, g, b]) => {

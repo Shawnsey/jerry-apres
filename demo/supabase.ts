@@ -9,6 +9,7 @@ import type { Gear, Pack } from '../src/lib/gear';
 import type { TrailMapRow } from '../src/pixel/maps';
 import badgeArt from './badges.json';
 import trailMaps from './maps.json';
+import added from './mountains.json'; // tools/mountains.mjs
 import { earnedByRule, type Rule } from './rules';
 import calendar from './seasons.json';
 import storage from './storage';
@@ -29,6 +30,7 @@ const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 const mountains = [
   { id: 'blue', name: 'Blue Mountain', place: 'Palmerton, PA', lat: 40.815, lng: -75.515, timezone: 'America/New_York', radius_m: 3000 },
   { id: 'loon', name: 'Loon Mountain', place: 'Lincoln, NH', lat: 44.046, lng: -71.636, timezone: 'America/New_York', radius_m: 3000 },
+  ...added.mountains,
 ];
 const RULES: Record<string, Partial<Rule>> = {
   'first-chair': { days: 1 }, 'early-bird': { days: 1, from_time: '05:00', to_time: '09:00' }, regular: { days: 5 }, 'east-coast-tour': { days: 1, mountains: ['blue', 'loon'] },
@@ -44,21 +46,21 @@ const badges: (Badge & Rule)[] = [...[
   ['loon-base', 'Loon Base', 'Arrived at the base of Loon.', 'loon-base'],
   ['loon-summit', 'Loon Summit', 'Topped out on Loon Mountain.', 'loon-summit'],
   ['loon-apres', 'Octagon Après', 'Après at the Octagon Lodge, Loon.', 'loon-apres'],
-].map(([id, name, description, sprite]) => ({ id, name, description, art: badgeArt[sprite as keyof typeof badgeArt], ...RULES[id] })), ...(calendar.badges as unknown as (Badge & Rule)[])];
+].map(([id, name, description, sprite]) => ({ id, name, description, art: badgeArt[sprite as keyof typeof badgeArt], ...RULES[id] })), ...(added.badges as unknown as Badge[]), ...(calendar.badges as unknown as (Badge & Rule)[])];
 // Every pack tools/make-gear.mjs has drawn.
 const drawn = require.context('./gear', false, /\.json$/);
 const collections = drawn.keys().map((file) => drawn(file) as { pack: Pack; gear: Gear[] });
 const packs = collections.map((c) => c.pack);
 const gear = collections.flatMap((c) => c.gear);
 const started = (p: Row) => !p.starts_on || p.starts_on <= new Date().toISOString().slice(0, 10);
-const geofences = ([
-  ['blue-base', 'blue', 'Valley Lodge & base', -75.5158, 40.8196, -75.5115, 40.8228],
-  ['blue-summit', 'blue', 'Summit', -75.5215, 40.8085, -75.5075, 40.8117],
-  ['blue-apres', 'blue', 'Slopeside Pub', -75.5215, 40.81, -75.519, 40.8119],
-  ['loon-base', 'loon', 'Base area', -71.6362, 44.0545, -71.6268, 44.0574],
-  ['loon-summit', 'loon', 'Summit', -71.63, 44.0345, -71.619, 44.0385],
-  ['loon-apres', 'loon', 'Octagon Lodge', -71.6309, 44.0556, -71.6284, 44.0575],
-] as const).map(([id, mountain, name, west, south, east, north]) => ({ id, mountain, name, west, south, east, north }));
+const geofences = [...([
+  ['blue-base', 'blue', 'base', 'Valley Lodge & base', -75.5158, 40.8196, -75.5115, 40.8228],
+  ['blue-summit', 'blue', 'summit', 'Summit', -75.5215, 40.8085, -75.5075, 40.8117],
+  ['blue-apres', 'blue', 'lodge', 'Slopeside Pub', -75.5215, 40.81, -75.519, 40.8119],
+  ['loon-base', 'loon', 'base', 'Base area', -71.6362, 44.0545, -71.6268, 44.0574],
+  ['loon-summit', 'loon', 'summit', 'Summit', -71.63, 44.0345, -71.619, 44.0385],
+  ['loon-apres', 'loon', 'lodge', 'Octagon Lodge', -71.6309, 44.0556, -71.6284, 44.0575],
+] as const).map(([id, mountain, kind, name, west, south, east, north]) => ({ id, mountain, kind, badge_id: id as string | null, name, west, south, east, north })), ...added.geofences];
 
 /* ------------------------------------------------------------ the sample crew */
 
@@ -308,8 +310,6 @@ class Query implements PromiseLike<{ data: any; error: any }> {
 
 /* --------------------------------------------------------------------- calls */
 
-const KINDS: Record<string, string> = { base: 'base', summit: 'summit', apres: 'lodge' };
-
 /** public.check_in, without the speed check: the demo bar jumps between mountains. */
 function check_in({ p_lat, p_lng }: Row) {
   const spots = geofences.filter((g) => p_lng > g.west && p_lng < g.east && p_lat > g.south && p_lat < g.north);
@@ -318,8 +318,8 @@ function check_in({ p_lat, p_lng }: Row) {
   for (const g of spots) {
     if (!mine().some((c) => c.geofence_id === g.id && Math.abs(Date.parse(c.created_at) - Date.now()) < 30 * MINUTE)) db.check_ins.push(checkIn(ME, g.id, at(0)));
   }
-  const won = [...spots.map((g) => g.id),
-    ...earnedByRule(badges, mine().map((c) => ({ mountain: c.mountain, created_at: c.created_at, kind: KINDS[c.geofence_id.split('-')[1]] })))];
+  const won = [...spots.map((g) => g.badge_id),
+    ...earnedByRule(badges, mine().map((c) => ({ mountain: c.mountain, created_at: c.created_at, kind: geofences.find((g) => g.id === c.geofence_id)!.kind })))];
   const fresh = badges.filter((b) => won.includes(b.id) && !db.user_badges.some((u) => u.user_id === ME && u.badge_id === b.id));
   fresh.forEach((b) => db.user_badges.push({ user_id: ME, badge_id: b.id, earned_at: at(0) }));
   fresh.forEach((b) => grantPack(b.id));
@@ -342,10 +342,10 @@ const CALLS: Record<string, (args: Row) => unknown> = {
     endTrades(p_id);
     db.friendships = [...db.friendships.filter((f) => other(f) !== p_id), { requester_id: ME, addressee_id: p_id, status: 'blocked' }];
   },
-  nearest_geofences: () => geofences.map((g) => ({
+  nearest_geofences: ({ p_lat, p_lng, p_limit }) => geofences.map((g) => ({
     id: g.id, name: g.name, mountain: g.mountain, lat: (g.south + g.north) / 2, lng: (g.west + g.east) / 2,
     radius_m: Math.max(100, Math.min((g.north - g.south) * 55_500, (g.east - g.west) * 41_000)),
-  })),
+  })).sort((a, b) => distanceMeters(a, { lat: p_lat, lng: p_lng }) - distanceMeters(b, { lat: p_lat, lng: p_lng })).slice(0, p_limit),
   delete_account: () => { db = seed(); ride(); },
 };
 

@@ -276,6 +276,16 @@ describe('check-ins and badges', () => {
     expect(loon.badges.map((b) => b.id)).toEqual(expect.arrayContaining(['loon-summit', 'east-coast-tour']));
   });
 
+  test('a mountain with several peaks: each is a spot, only the named ones earn its badge', async () => {
+    const u = await rider('peaks');
+    const skye = (await u.db.rpc('check_in', here({ p_lat: 43.6077, p_lng: -72.8010 }))).data;
+    expect(skye.spots.map((s) => s.id)).toEqual(['killington-skye']);
+    expect(skye.badges.map((b) => b.id)).not.toContain('killington-summit');
+    const top = (await u.db.rpc('check_in', here({ p_lat: 43.60474, p_lng: -72.81869 }))).data; // the K-1 Gondola's top
+    expect(top.badges.map((b) => b.id)).toContain('killington-summit');
+    await admin.auth.admin.deleteUser(u.id);
+  });
+
   test('friends see check-ins and badges, strangers do not', async () => {
     for (const table of ['check_ins', 'user_badges']) {
       const read = async (db) => (await rows(db.from(table).select().eq('user_id', owner.id))).length;
@@ -296,7 +306,7 @@ describe('check-ins and badges', () => {
 
   test('nearest_geofences returns circles, closest first, under the iPhone cap', async () => {
     const spots = await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 50 }));
-    expect(spots).toHaveLength(6);
+    expect(spots).toHaveLength(19);
     expect(spots[0].mountain).toBe('loon');
     for (const s of spots) expect(s.radius_m).toBeGreaterThanOrEqual(100);
     expect(await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 2 }))).toHaveLength(2);
@@ -306,7 +316,7 @@ describe('check-ins and badges', () => {
 describe('mountain art', () => {
   test('every badge has 64x64 art in known colors, each one different', async () => {
     const badges = await rows(admin.from('badges').select()); // future seasons too
-    expect(badges).toHaveLength(71);
+    expect(badges).toHaveLength(89);
     for (const { art } of badges) {
       expect(art.rows).toHaveLength(64);
       for (const row of art.rows) {
@@ -314,7 +324,7 @@ describe('mountain art', () => {
         for (const c of row) if (c !== '.') expect(art.palette[c] && art.locked[c]).toMatch(/^#[0-9a-f]{6}$/);
       }
     }
-    expect(new Set(badges.map((b) => b.art.rows.join())).size).toBe(71);
+    expect(new Set(badges.map((b) => b.art.rows.join())).size).toBe(89);
   });
 
   test('a newly earned badge arrives with its art', async () => {

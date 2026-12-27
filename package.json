@@ -52,7 +52,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "demo": "node demo/build.mjs",
-    "test": "node avatar/avatar.test.js && node brand/logo.test.js && node tools/seasons.test.mjs && jest src",
+    "test": "node avatar/avatar.test.js && node brand/logo.test.js && node tools/mountains.test.mjs && node tools/seasons.test.mjs && jest src",
     "test:rls": "jest -c supabase/tests/jest.config.js --runInBand --forceExit",
     "typecheck": "tsc --noEmit"
   },

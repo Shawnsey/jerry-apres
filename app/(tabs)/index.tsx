@@ -17,7 +17,7 @@ import { message, useLoad } from '../../src/lib/useLoad';
 import { Avatar } from '../../src/pixel/Avatar';
 import { place } from '../../src/pixel/maps';
 import { TrailMap, type Marker } from '../../src/pixel/TrailMap';
-import { Button, Choices, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
+import { Button, Choices, Dropdown, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
 import { space } from '../../src/ui/theme';
 
 const DURATIONS = [30, 60, 120, 240, 480];
@@ -120,7 +120,7 @@ export default function MapScreen() {
 
   return (
     <Screen title="Jerry Après" onRefresh={reload} refreshing={loading && Boolean(data)}>
-      <Choices label="Map" value={map.id} onChange={setMapId}
+      <Dropdown label="Map" value={map.id} onChange={setMapId}
         options={[...mountainOptions(mapped), ...(region ? [{ value: 'region', label: 'Region' }] : [])]} />
       <TrailMap map={map} markers={markers} zoomed={zoomed} />
       <Button label={zoomed ? 'Zoom out' : 'Zoom in'} kind="quiet" onPress={() => setZoomed((z) => !z)} />

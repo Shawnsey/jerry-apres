@@ -87,7 +87,7 @@ npm run test:rls    # every access policy as owner, friend and stranger
 | `npx eas init`, plus FCM credentials for Android | "A friend started sharing" pushes | Badge notifications still work; friend pushes don't |
 | Your own SMTP server, with a raised email rate limit, plus captcha (Dashboard > Authentication; the sign-in screen then has to send its token) | The built-in mail limit is shared by everyone, so one script asking for codes can lock all riders out | Fine for testing only |
 | Supabase Pro | Free projects pause after a quiet week | |
-| Walk the geofences on both mountains | They are drawn from map data, not yet checked on site | Some check-ins may miss |
+| Walk the geofences on all eight mountains | They are drawn from map data, not yet checked on site | Some check-ins may miss |
 | Check Higgsfield's terms for commercial use | The trail maps are generated art | |
 | Legal review of the privacy text (`app/privacy.tsx`), whether to keep a record of the 13+ answer, and store location declarations | Background location is reviewed by Apple and Google | |
 
@@ -95,7 +95,10 @@ npm run test:rls    # every access policy as owner, friend and stranger
 
 | Script | Does |
 | --- | --- |
-| `tools/import-openskimap.mjs` | Rebuilds run and lift data for the two resorts |
+| `tools/import-openskimap.mjs` | Rebuilds run and lift data for Blue and Loon |
+| `tools/import-overture.py` | The same for the other six, from Overture Maps |
+| `tools/make-mountains.mjs` | Writes the migrations for the mountains in `tools/mountains.mjs`: spots, badges, runs and lifts |
+| `tools/maps/draw-trailmap.mjs` | Draws a trail map from the run and lift data, ready for `snap.mjs` |
 | `tools/maps/draw-basemap.mjs` | Draws the reference image for each trail map |
 | `tools/maps/snap.mjs` | Snaps the generated art to the palette, writes the map pictures and the migration with their control points |
 | `tools/make-badges.mjs` | Draws the badges and writes the migration that stores them |

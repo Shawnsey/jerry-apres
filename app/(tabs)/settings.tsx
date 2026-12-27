@@ -11,7 +11,7 @@ import { askForNotifications } from '../../src/lib/notifications';
 import { savePreferences, saveProfile, USERNAME } from '../../src/lib/profile';
 import { useSession } from '../../src/lib/session';
 import { message } from '../../src/lib/useLoad';
-import { Button, Choices, ErrorNote, Input, Screen, Toggle, Txt } from '../../src/ui';
+import { Button, Choices, Dropdown, ErrorNote, Input, Screen, Toggle, Txt } from '../../src/ui';
 
 export default function Settings() {
   const { profile, preferences, pushToken, reload } = useSession();
@@ -70,7 +70,7 @@ export default function Settings() {
       <Input label="Name shown to friends" value={name} onChangeText={setName} maxLength={40} />
       <Button label="Save profile" busy={busy === 'profile'} disabled={!changed || !USERNAME.test(username) || !name.trim()}
         onPress={() => run('profile', async () => { await saveProfile(me, { username, display_name: name.trim() }); await reload(); })} />
-      <Choices label="Home mountain" value={profile!.home_mountain} options={mountainOptions(mountains)}
+      <Dropdown label="Home mountain" value={profile!.home_mountain} options={mountainOptions(mountains)}
         onChange={(v) => change(() => saveProfile(me, { home_mountain: v }))} />
       <Toggle label="Public profile" hint="Riders who aren't your friends can see your profile and badges."
         value={preferences!.profile_public} onChange={(v) => change(() => savePreferences(me, { profile_public: v }))} />
