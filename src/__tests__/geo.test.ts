@@ -57,6 +57,7 @@ test('sharing uploads only after time and movement, and warns five minutes out',
   expect(shouldUpload(last, moved, 110_000)).toBe(false); // too soon
   expect(shouldUpload(last, last, 200_000)).toBe(false); // standing still
   expect(shouldUpload(last, moved, 120_000)).toBe(true);
+  expect(shouldUpload(last, last, 100_000 + 10 * 60_000)).toBe(true); // still sharing
   expect(endingSoon(600_000, 200_000)).toBe(false);
   expect(endingSoon(600_000, 300_000)).toBe(true);
 });

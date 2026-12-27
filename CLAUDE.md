@@ -48,10 +48,11 @@ The constraints that shape code:
 
 - Supabase is the whole backend, with no custom API server. Row Level Security is the security boundary, so each policy needs tests as owner, friend and stranger (`supabase/tests/`). Schema changes are new files in `supabase/migrations/`; merging to `main` applies them to the live project.
 - Background tasks are defined at import time and imported by `index.js`, not by a screen.
-- Login is passwordless. The service-role key never reaches the client or the repo.
+- New tables and functions are closed until the migration grants them: enable RLS, then grant to `authenticated` and `service_role` explicitly (`docs/security-review.md`).
+- Login is passwordless, by emailed code; a trigger on `auth.users` discards passwords, so tests sign in with `generateLink` + `verifyOtp`. The service-role key never reaches the client or the repo.
 - Badges are awarded only by server-side database functions, never inserted by the client. The app only reports a position (button tap or geofence event); one RPC verifies it with PostGIS and is the only writer of `check_ins`.
 - Automatic check-ins are opt-in and need "Always" location permission; the Check in button needs only "While using".
-- Live location is opt-in, friends-only and expiring. Only the latest point is stored, with no history. Background tracking runs only while sharing.
+- Live location is opt-in, friends-only and expiring. Only the latest point is stored, with no history, rounded to about 11 km away from the mountains. Background tracking runs only while sharing.
 - Location starts on `expo-location`; Transistorsoft's plugin is the upgrade path if battery or reliability falls short.
 - Mountains, trail maps and badges come from Supabase, never the app build: `src/lib/catalog.ts` loads them after sign-in and keeps a copy on the phone for no signal. So don't hardcode a mountain in the app.
 - Maps are pixel art, never real street maps. Avatars are placed through each map's landmark control points (`trail_maps`). `tools/maps/snap.mjs` writes that migration and the pictures in `supabase/maps/`, which go in the public `maps` storage bucket. A picture's path changes with its contents, because phones never download the same path twice.

@@ -132,7 +132,10 @@ export default function MapScreen() {
               <Txt kind="heading">Sharing until {clock(sharing.expiresAt)}</Txt>
               <Txt kind="muted">{endingSoon ? 'Almost done. Keep going?' : 'Your friends can see your spot.'}</Txt>
               <Button label={`Extend to ${durationLabel(minutes)} from now`} kind="secondary" busy={busy === 'share'} onPress={() => share(minutes)} />
-              <Button label="Stop sharing" kind="danger" busy={busy === 'stop'} onPress={() => run('stop', async () => { await stopSharing(); reload(); })} />
+              <Button label="Stop sharing" kind="danger" busy={busy === 'stop'} onPress={() => run('stop', async () => { 
+                if (!(await stopSharing())) setNote('Stopped. No signal, so friends may see your last spot for up to 30 minutes.');
+                reload();
+              })} />
             </>
           ) : (
             <>

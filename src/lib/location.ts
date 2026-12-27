@@ -11,11 +11,13 @@ import { getDeviceSettings, loaded } from './deviceSettings';
 import { endingSoon, shouldUpload, type LatLng } from './geo';
 import { cancelSharingEnd, notify, scheduleSharingEnd, warnSharingEnd } from './notifications';
 import { supabase } from './supabase';
+import { turns } from './turns';
 
 const GEOFENCE_TASK = 'jerry-geofences';
 const SHARE_TASK = 'jerry-share';
 const REFRESH = 'refresh';
 const SHARE_KEY = 'sharing';
+const STOP_KEY = 'stop-pending'; // the rider whose spot still has to be deleted from the server
 const NEAREST = 15; // under the iPhone cap of 20 regions
 const REFRESH_RADIUS_M = 5000;
 
@@ -83,7 +85,11 @@ export async function checkInNow(): Promise<CheckIn> {
   return report(await currentFix());
 }
 
-const signedIn = async () => Boolean((await supabase.auth.getSession()).data.session);
+/** With no signal an expired token can't be renewed: that is an error, not a sign-out. */
+const signedIn = async () => {
+  const { data, error } = await supabase.auth.getSession();
+  return Boolean(data.session || error);
+};
 
 /* ---------------------------------------------------------- auto check-in */
 
@@ -146,6 +152,8 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Locati
 export type Sharing = { userId: string; expiresAt: number; warned?: boolean };
 const listeners = new Set<() => void>();
 let lastSent: (LatLng & { at: number }) | null = null;
+// Uploads and the final delete go in turn, so a late upload can't undo a stop.
+const inTurn = turns();
 
 export function onSharingChange(listener: () => void) {
   listeners.add(listener);
@@ -155,6 +163,7 @@ export function onSharingChange(listener: () => void) {
 export async function getSharing(): Promise<Sharing | null> {
   const raw = await AsyncStorage.getItem(SHARE_KEY);
   const sharing: Sharing | null = raw ? JSON.parse(raw) : null;
+  if (!sharing) finishStop().catch(() => {});
   if (sharing && sharing.expiresAt <= Date.now()) {
     await stopSharing();
     return null;
@@ -196,25 +205,39 @@ export async function startSharing(minutes: number) {
   if (!userId) throw new Error('Sign in to share your spot.');
   const sharing = { userId, expiresAt: Date.now() + minutes * 60_000 };
   // Upload first: if the server refuses, nothing starts tracking.
-  await upload(sharing, await currentFix());
-  await AsyncStorage.setItem(SHARE_KEY, JSON.stringify(sharing));
+  const fix = await currentFix();
+  await inTurn(async () => {
+    await upload(sharing, fix);
+    await AsyncStorage.removeItem(STOP_KEY);
+    await AsyncStorage.setItem(SHARE_KEY, JSON.stringify(sharing));
+  });
   await watch(sharing.expiresAt);
   await scheduleSharingEnd(sharing.expiresAt);
   listeners.forEach((l) => l());
   supabase.functions.invoke('notify-sharing').catch(() => {}); // a missed push never blocks sharing
 }
 
-export async function stopSharing() {
+/** Deletes the spot a stop left behind. False when the server can't be reached yet. */
+const finishStop = () =>
+  inTurn(async () => {
+    const userId = await AsyncStorage.getItem(STOP_KEY);
+    if (!userId) return true;
+    const { error } = await supabase.from('live_locations').delete().eq('user_id', userId);
+    if (!error) await AsyncStorage.removeItem(STOP_KEY);
+    return !error;
+  });
+
+/** False when friends may still see the last spot, until a retry works or the server's 30 minutes pass. */
+export async function stopSharing(): Promise<boolean> {
   if (await Location.hasStartedLocationUpdatesAsync(SHARE_TASK).catch(() => false)) {
     await Location.stopLocationUpdatesAsync(SHARE_TASK);
   }
   const raw = await AsyncStorage.getItem(SHARE_KEY);
+  if (raw) await AsyncStorage.setItem(STOP_KEY, (JSON.parse(raw) as Sharing).userId);
   await AsyncStorage.removeItem(SHARE_KEY);
   await cancelSharingEnd();
   listeners.forEach((l) => l());
-  if (!raw) return;
-  // Offline this fails; the row still expires and the server deletes it.
-  await supabase.from('live_locations').delete().eq('user_id', (JSON.parse(raw) as Sharing).userId);
+  return finishStop();
 }
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(SHARE_TASK, async ({ data, error }) => {
@@ -228,7 +251,10 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(SHARE_TASK, asy
     }
     const latest = data.locations[data.locations.length - 1];
     const point = { lat: latest.coords.latitude, lng: latest.coords.longitude };
-    if (shouldUpload(lastSent, point, Date.now())) await upload(sharing, latest);
+    if (!shouldUpload(lastSent, point, Date.now())) return;
+    await inTurn(async () => {
+      if (await AsyncStorage.getItem(SHARE_KEY)) await upload(sharing, latest); // unless stopped meanwhile
+    });
   } catch (e) {
     console.warn('could not update your spot', e);
   }

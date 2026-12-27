@@ -75,9 +75,12 @@ export function isThirteen(year: number, month: number, now = new Date()): boole
   return age >= 13;
 }
 
-/** Live sharing uploads at most every 15 s, and only after 15 m of movement (ADR-0003). */
+/**
+ * Live sharing uploads at most every 15 s, after 15 m of movement (ADR-0003), or
+ * every 10 minutes when lying still: the server drops a spot not renewed for 30.
+ */
 export function shouldUpload(last: (LatLng & { at: number }) | null, point: LatLng, now: number): boolean {
-  return !last || (now - last.at >= 15_000 && distanceMeters(last, point) >= 15);
+  return !last || (now - last.at >= 15_000 && distanceMeters(last, point) >= 15) || now - last.at >= 10 * 60_000;
 }
 
 /** When to ask "keep sharing?". */
