@@ -10,6 +10,7 @@ import { resortAt } from '../../src/lib/geo';
 import { checkInNow, getSharing, onSharingChange, PermissionDenied, startSharing, stopSharing, type CheckIn, type Sharing } from '../../src/lib/location';
 import { askForNotifications } from '../../src/lib/notifications';
 import { friends, isStale, liveSpots, recentCheckIns, whereabouts } from '../../src/lib/riders';
+import { dayOf, eventsOn, seasonOn, whenToEarn } from '../../src/lib/seasons';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
 import { message, useLoad } from '../../src/lib/useLoad';
@@ -46,7 +47,9 @@ function useSharing() {
 export default function MapScreen() {
   const { profile, preferences } = useSession();
   const me = profile!.id;
-  const { mountains, maps } = useCatalog();
+  const { mountains, maps, badges, seasons } = useCatalog();
+  const today = dayOf(new Date());
+  const [event] = eventsOn(badges, seasonOn(seasons, today), today);
   const [mapId, setMapId] = useState(profile?.home_mountain ?? null);
   const region = maps.find((m) => m.id === 'region');
   const mapped = mountains.filter((m) => maps.some((t) => t.id === m.id));
@@ -125,6 +128,15 @@ export default function MapScreen() {
       <Button label="Check in" busy={busy === 'check'} onPress={checkIn} />
       {note ? <PixelBox><Txt accessibilityLiveRegion="polite">{note}</Txt></PixelBox> : null}
       {needsSettings ? <Button label="Open phone settings" kind="quiet" onPress={() => Linking.openSettings()} /> : null}
+
+      {event ? (
+        <Pressable onPress={() => router.navigate('/badges')} accessibilityRole="button" accessibilityHint="Opens your badges">
+          <PixelBox>
+            <Txt kind="heading">{event.name}</Txt>
+            <Txt kind="muted">Event badge. {whenToEarn(event, today)}.</Txt>
+          </PixelBox>
+        </Pressable>
+      ) : null}
 
       <PixelBox>
         <View style={styles.gap}>

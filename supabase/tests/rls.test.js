@@ -149,9 +149,50 @@ describe('check-ins and badges', () => {
     await refused(owner.db.from('trail_maps').update({ path: 'x' }).eq('id', 'blue'));
     await refused(owner.db.from('ski_features').delete().eq('mountain', 'blue'));
     await refused(anon.rpc('check_in', here(BLUE_BASE)));
-    expect(await rows(owner.db.from('badges').select())).toHaveLength(10);
+    await refused(owner.db.from('seasons').update({ starts_on: '2020-01-01' }).eq('id', '2027-28'));
+    await refused(owner.db.rpc('earned_by_rule', { p_user: friend.id }));
     expect(await rows(anon.from('badges').select())).toHaveLength(0);
     expect(await rows(anon.from('trail_maps').select())).toHaveLength(0);
+    expect(await rows(anon.from('seasons').select())).toHaveLength(0);
+  });
+
+  test("a season's badges are hidden until it starts", async () => {
+    const seasons = await rows(owner.db.from('seasons').select());
+    expect(seasons).toHaveLength(5);
+    const today = new Date().toISOString().slice(0, 10);
+    const started = seasons.filter((s) => s.starts_on <= today).map((s) => s.id);
+    const all = await rows(admin.from('badges').select('id, season'));
+    const seen = await rows(owner.db.from('badges').select('id, season'));
+    expect(seen.map((b) => b.id).sort()).toEqual(all.filter((b) => !b.season || started.includes(b.season)).map((b) => b.id).sort());
+  });
+
+  test('rule badges need the right dates, days, spot and mountains', async () => {
+    const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const base = { name: 'x', description: 'x', sprite: 'star', days: 1 };
+    const made = [
+      { ...base, id: 'test-now', starts_on: day(-1), ends_on: day(1) },
+      { ...base, id: 'test-over', starts_on: day(-30), ends_on: day(-20) },
+      { ...base, id: 'test-summit', kind: 'summit' },
+      { ...base, id: 'test-two-days', days: 2 },
+    ];
+    for (const b of made) expect((await admin.from('badges').insert(b)).error).toBeNull();
+    expect((await admin.from('mountains').insert({ id: 'test', name: 'x', place: 'x', lat: 0, lng: 0, timezone: 'America/New_York' })).error).toBeNull();
+    const u = await rider('dated');
+    const earn = async () => (await u.db.rpc('check_in', here(BLUE_BASE))).data.badges.map((b) => b.id);
+    const visited = (mountain, days) => admin.from('check_ins').insert({ user_id: u.id, mountain, geofence_id: 'blue-base', created_at: soon(-days * 1440) });
+    const first = await earn();
+    expect(first).toContain('test-now');
+    for (const id of ['test-over', 'test-summit', 'test-two-days']) expect(first).not.toContain(id);
+    // A second mountain that isn't Loon is not the East Coast Tour.
+    expect((await visited('test', 3)).error).toBeNull();
+    const second = await earn();
+    expect(second).toContain('test-two-days');
+    expect(second).not.toContain('east-coast-tour');
+    expect((await visited('loon', 4)).error).toBeNull();
+    expect(await earn()).toContain('east-coast-tour');
+    await admin.auth.admin.deleteUser(u.id);
+    await admin.from('badges').delete().in('id', made.map((b) => b.id));
+    await admin.from('mountains').delete().eq('id', 'test');
   });
 
   const status = async (args) => (await owner.db.rpc('check_in', args)).data?.status;
@@ -210,8 +251,8 @@ describe('check-ins and badges', () => {
 
 describe('mountain art', () => {
   test('every badge has 64x64 art in known colors, each one different', async () => {
-    const badges = await rows(owner.db.from('badges').select());
-    expect(badges).toHaveLength(10);
+    const badges = await rows(admin.from('badges').select()); // future seasons too
+    expect(badges).toHaveLength(71);
     for (const { art } of badges) {
       expect(art.rows).toHaveLength(64);
       for (const row of art.rows) {
@@ -219,7 +260,7 @@ describe('mountain art', () => {
         for (const c of row) if (c !== '.') expect(art.palette[c] && art.locked[c]).toMatch(/^#[0-9a-f]{6}$/);
       }
     }
-    expect(new Set(badges.map((b) => b.art.rows.join())).size).toBe(10);
+    expect(new Set(badges.map((b) => b.art.rows.join())).size).toBe(71);
   });
 
   test('a newly earned badge arrives with its art', async () => {

@@ -1,20 +1,35 @@
 // The playable demo: the real app under a bar that stands in for the mountain.
+import './clock';
 import '@expo/metro-runtime';
 import { useEffect, useState } from 'react';
 import { ExpoRoot } from 'expo-router';
 import { ctx } from 'expo-router/_ctx';
 import { renderRootComponent } from 'expo-router/build/renderRootComponent';
 
+import { refreshCatalog } from '../src/lib/catalog';
 import { AlertHost } from './alert';
+import { jumpTo, nextMorning } from './clock';
 import { moveTo, place, PLACES } from './phone';
-import { nextMorning, supabase } from './supabase';
+import calendar from './seasons.json';
+import { supabase } from './supabase';
 
 const GROUPS = [...new Set(PLACES.map((p) => p.group))];
+
+const events = (season: { id: string; ends_on: string }) => calendar.badges.filter((b) => b.season === season.id && b.ends_on !== season.ends_on);
+const short = (day: string) => new Date(`${day}T12:00`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+function jump(value: string) {
+  const event = calendar.badges.find((b) => b.id === value);
+  // The hour an event opens, or 10 in the morning.
+  if (event) jumpTo(event.starts_on, event.from_time ?? '10:00');
+  else jumpTo(value);
+}
 
 function DemoBar() {
   const [signedIn, setSignedIn] = useState(false);
   const [here, setHere] = useState(place);
-  const [days, setDays] = useState(0);
+  const [now, setNow] = useState(() => new Date());
+  // New seasons and gear open by date, so ask for them again.
+  const moved = () => { setNow(new Date()); refreshCatalog(); };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
@@ -32,8 +47,17 @@ function DemoBar() {
           </optgroup>
         ))}
       </select>
-      <button onClick={() => { nextMorning(); setDays((d) => d + 1); }}>Next day</button>
-      <span role="status" className="day">{days ? `Day ${days + 1}, 7 AM` : 'Day 1'}</span>
+      <button onClick={() => { nextMorning(); moved(); }}>Next day</button>
+      <select aria-label="Jump to a date" value="" onChange={(e) => { jump(e.target.value); moved(); }}>
+        <option value="" disabled>Jump to an event...</option>
+        {calendar.seasons.map((s) => (
+          <optgroup key={s.id} label={`${s.name}, ${s.id}`}>
+            <option value={s.starts_on}>{`Season start, ${short(s.starts_on)}`}</option>
+            {events(s).map((b) => <option key={b.id} value={b.id}>{`${b.name}, ${short(b.starts_on)}`}</option>)}
+          </optgroup>
+        ))}
+      </select>
+      <span role="status" className="day">{now.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric' })}</span>
     </aside>
   );
 }

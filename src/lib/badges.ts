@@ -5,7 +5,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 /** `locked` is the palette for a badge not earned yet: same shapes, no color. */
 export type BadgeArt = { rows: string[]; palette: Record<string, string>; locked: Record<string, string> };
 /** No art: a badge queued by a build from before art came with it. */
-export type Badge = { id: string; name: string; description: string; art?: BadgeArt | null };
+export type Badge = {
+  id: string; name: string; description: string; art?: BadgeArt | null;
+  /** Null for badges that are always on. */
+  season?: string | null; starts_on?: string | null; ends_on?: string | null; days?: number | null;
+};
 
 const KEY = 'pending-badges';
 const listeners = new Set<() => void>();

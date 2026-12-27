@@ -2,11 +2,14 @@
 // makes, and the check-in rules of supabase/migrations. No request leaves the page.
 // shortcut: hand-copied from the SQL, and row access is only sketched. Update it with
 // the migrations; the real rules are tested by npm run test:rls.
+import './clock';
 import type { Badge } from '../src/lib/badges';
 import type { Gear, Pack } from '../src/lib/gear';
 import type { TrailMapRow } from '../src/pixel/maps';
 import badgeArt from './badges.json';
 import trailMaps from './maps.json';
+import { earnedByRule, type Rule } from './rules';
+import calendar from './seasons.json';
 import storage from './storage';
 
 export const SUPABASE_URL = 'data:application/json,{}#'; // no extra sign-in providers
@@ -26,7 +29,10 @@ const mountains = [
   { id: 'blue', name: 'Blue Mountain', place: 'Palmerton, PA', lat: 40.815, lng: -75.515, timezone: 'America/New_York', radius_m: 3000 },
   { id: 'loon', name: 'Loon Mountain', place: 'Lincoln, NH', lat: 44.046, lng: -71.636, timezone: 'America/New_York', radius_m: 3000 },
 ];
-const badges: Badge[] = [
+const RULES: Record<string, Partial<Rule>> = {
+  'first-chair': { days: 1 }, 'early-bird': { days: 1, from_time: '05:00', to_time: '09:00' }, regular: { days: 5 }, 'east-coast-tour': { days: 1, mountains: ['blue', 'loon'] },
+};
+const badges: (Badge & Rule)[] = [...[
   ['first-chair', 'First Chair', 'Your first check-in.', 'chair'],
   ['early-bird', 'Early Bird', 'Checked in between 5 and 9 in the morning.', 'sun'],
   ['regular', 'Regular', 'Checked in on five different days.', 'star'],
@@ -37,7 +43,7 @@ const badges: Badge[] = [
   ['loon-base', 'Loon Base', 'Arrived at the base of Loon.', 'loon-base'],
   ['loon-summit', 'Loon Summit', 'Topped out on Loon Mountain.', 'loon-summit'],
   ['loon-apres', 'Octagon Après', 'Après at the Octagon Lodge, Loon.', 'loon-apres'],
-].map(([id, name, description, sprite]) => ({ id, name, description, art: badgeArt[sprite as keyof typeof badgeArt] }));
+].map(([id, name, description, sprite]) => ({ id, name, description, art: badgeArt[sprite as keyof typeof badgeArt], ...RULES[id] })), ...(calendar.badges as unknown as (Badge & Rule)[])];
 // Every pack tools/make-gear.mjs has drawn.
 const drawn = require.context('./gear', false, /\.json$/);
 const collections = drawn.keys().map((file) => drawn(file) as { pack: Pack; gear: Gear[] });
@@ -65,7 +71,7 @@ const offer = (from_id: string, give_gear: string, want_gear: string | null) =>
   ({ id: `offer-${from_id}-${Date.now()}`, from_id, to_id: ME, give_gear, want_gear, created_at: at(0) });
 
 /** What the app only reads, fresh from the build. */
-const catalog = (): Tables => ({ mountains, badges, trail_maps: trailMaps as TrailMapRow[], packs, gear });
+const catalog = (): Tables => ({ mountains, badges, seasons: calendar.seasons, trail_maps: trailMaps as TrailMapRow[], packs, gear });
 
 const seed = (): Tables => ({
   ...catalog(),
@@ -104,7 +110,6 @@ const seed = (): Tables => ({
 
 let signedIn = false;
 let db = seed();
-let morning = false;
 const save = () => {
   const own = Object.fromEntries(Object.entries(db).filter(([table]) => !(table in catalog())));
   return storage.setItem(KEY, JSON.stringify({ signedIn, db: own }));
@@ -136,16 +141,6 @@ function ride() {
   liveListeners.forEach((l) => l());
 }
 setInterval(ride, 4000);
-
-/** For the demo bar: a night passes, and it is early. */
-export async function nextMorning() {
-  await ready;
-  const back = (iso: string) => new Date(Date.parse(iso) - DAY).toISOString();
-  db.check_ins.forEach((c) => { if (c.user_id === ME) c.created_at = back(c.created_at); });
-  db.user_badges.forEach((b) => { if (b.user_id === ME) b.earned_at = back(b.earned_at); });
-  morning = true;
-  await save();
-}
 
 /* ------------------------------------------------------------------- queries */
 
@@ -307,7 +302,7 @@ class Query implements PromiseLike<{ data: any; error: any }> {
 
 /* --------------------------------------------------------------------- calls */
 
-const dayOf = (iso: string) => new Date(iso).toDateString();
+const KINDS: Record<string, string> = { base: 'base', summit: 'summit', apres: 'lodge' };
 
 /** public.check_in, without the speed check: the demo bar jumps between mountains. */
 function check_in({ p_lat, p_lng }: Row) {
@@ -315,13 +310,10 @@ function check_in({ p_lat, p_lng }: Row) {
   if (!spots.length) return { status: 'no_spot' };
   const mine = () => db.check_ins.filter((c) => c.user_id === ME);
   for (const g of spots) {
-    if (!mine().some((c) => c.geofence_id === g.id && Date.parse(c.created_at) > Date.now() - 30 * MINUTE)) db.check_ins.push(checkIn(ME, g.id, at(0)));
+    if (!mine().some((c) => c.geofence_id === g.id && Math.abs(Date.parse(c.created_at) - Date.now()) < 30 * MINUTE)) db.check_ins.push(checkIn(ME, g.id, at(0)));
   }
-  const hour = new Date().getHours();
-  const won = ['first-chair', ...spots.map((g) => g.id)];
-  if (morning || (hour >= 5 && hour < 9)) won.push('early-bird');
-  if (new Set(mine().map((c) => c.mountain)).size >= 2) won.push('east-coast-tour');
-  if (new Set(mine().map((c) => dayOf(c.created_at))).size >= 5) won.push('regular');
+  const won = [...spots.map((g) => g.id),
+    ...earnedByRule(badges, mine().map((c) => ({ mountain: c.mountain, created_at: c.created_at, kind: KINDS[c.geofence_id.split('-')[1]] })))];
   const fresh = badges.filter((b) => won.includes(b.id) && !db.user_badges.some((u) => u.user_id === ME && u.badge_id === b.id));
   fresh.forEach((b) => db.user_badges.push({ user_id: ME, badge_id: b.id, earned_at: at(0) }));
   fresh.forEach((b) => grantPack(b.id));
