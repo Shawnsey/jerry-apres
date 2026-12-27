@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "badges": {
                   Row: {
-                    "art": Json | null,"description": string,"id": string,"name": string,"sprite": string
+                    "art": Json | null,"days": number | null,"description": string,"ends_on": string | null,"from_time": string | null,"id": string,"kind": string | null,"mountains": string[] | null,"name": string,"pack_id": string | null,"season": string | null,"sprite": string,"starts_on": string | null,"to_time": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "art"?: Json | null,"description": string,"id": string,"name": string,"sprite": string
+                    "art"?: Json | null,"days"?: number | null,"description": string,"ends_on"?: string | null,"from_time"?: string | null,"id": string,"kind"?: string | null,"mountains"?: string[] | null,"name": string,"pack_id"?: string | null,"season"?: string | null,"sprite": string,"starts_on"?: string | null,"to_time"?: string | null
                   }
                   Update: {
-                    "art"?: Json | null,"description"?: string,"id"?: string,"name"?: string,"sprite"?: string
+                    "art"?: Json | null,"days"?: number | null,"description"?: string,"ends_on"?: string | null,"from_time"?: string | null,"id"?: string,"kind"?: string | null,"mountains"?: string[] | null,"name"?: string,"pack_id"?: string | null,"season"?: string | null,"sprite"?: string,"starts_on"?: string | null,"to_time"?: string | null
                   }
                   Relationships: [
                     
@@ -254,6 +254,20 @@ isOneToOne: false
       referencedRelation: "mountains"
       referencedColumns: ["id"]
     }
+                  ]
+                },"seasons": {
+                  Row: {
+                    "ends_on": string,"id": string,"name": string,"starts_on": string,"tagline": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ends_on": string,"id": string,"name": string,"starts_on": string,"tagline": string
+                  }
+                  Update: {
+                    "ends_on"?: string,"id"?: string,"name"?: string,"starts_on"?: string,"tagline"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"trail_maps": {
                   Row: {

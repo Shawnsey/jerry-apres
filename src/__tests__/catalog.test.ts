@@ -31,6 +31,7 @@ const mockTables: Record<string, unknown[]> = {
   mountains: [{ id: 'blue', name: 'Blue Mountain' }],
   trail_maps: [{ id: 'blue', path: 'blue-1.png', width: 100, height: 50, control_points: [] }],
   badges: [{ id: 'first-chair' }],
+  seasons: [{ id: '2026-27' }],
 };
 jest.mock('../lib/supabase', () => {
   const answer = (table: string) => {
