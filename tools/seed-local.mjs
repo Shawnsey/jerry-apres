@@ -37,10 +37,10 @@ for (const c of CREW) {
   const address = `${c.key}@crew.local`;
   const existing = users.find((u) => u.email === address);
   if (existing) await ok(admin.auth.admin.deleteUser(existing.id));
-  const password = 'local-test-only-password';
-  const { user } = await ok(admin.auth.admin.createUser({ email: address, password, email_confirm: true }));
+  const { user } = await ok(admin.auth.admin.createUser({ email: address, email_confirm: true }));
   const db = createClient(env.API_URL, env.ANON_KEY, opts);
-  await ok(db.auth.signInWithPassword({ email: address, password }));
+  const { properties } = await ok(admin.auth.admin.generateLink({ type: 'magiclink', email: address }));
+  await ok(db.auth.verifyOtp({ type: 'email', token_hash: properties.hashed_token }));
   await ok(db.from('profiles').update({
     username: `${c.key}_${'the_longest_username'}`.slice(0, 20), display_name: c.display_name, rider_type: c.rider_type,
     avatar: c.avatar, onboarded_at: new Date().toISOString(),

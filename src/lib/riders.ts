@@ -30,7 +30,8 @@ export function whereabouts(
     const resort = resortAt(live, mountains);
     const place = resort ? `At ${resort.name}` : onRegion(live) ? 'On the road' : 'Far away';
     const parts = [place];
-    if (me) parts.push(`${formatDistance(distanceMeters(me, live), units)} from you`);
+    // Off the mountain spots are rounded to about 11 km, too rough for a distance.
+    if (me && resort && resortAt(me, mountains)) parts.push(`${formatDistance(distanceMeters(me, live), units)} from you`);
     if (isStale(live, now)) parts.push(`last seen ${ago(live.updated_at, now)}`);
     return parts.join(' · ');
   }

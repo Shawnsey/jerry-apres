@@ -1,4 +1,4 @@
-// Passwordless sign-in (ADR-0001): email code or link, Google, Apple.
+// Passwordless sign-in (ADR-0001): email code, Google, Apple.
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import * as WebBrowser from 'expo-web-browser';
@@ -12,7 +12,7 @@ export type Provider = 'google' | 'apple';
 const redirectTo = () => Linking.createURL('auth-callback');
 
 export async function sendCode(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo() } });
+  const { error } = await supabase.auth.signInWithOtp({ email });
   if (error) throw error;
 }
 
@@ -21,7 +21,7 @@ export async function verifyCode(email: string, token: string) {
   if (error) throw error;
 }
 
-/** Finishes a link or provider redirect (PKCE). */
+/** Finishes a provider redirect (PKCE). */
 export async function finishFromUrl(url: string) {
   const { queryParams } = Linking.parse(url);
   if (queryParams?.error_description) throw new Error(String(queryParams.error_description));
