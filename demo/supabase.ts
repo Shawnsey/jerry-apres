@@ -62,7 +62,7 @@ const checkIn = (user_id: string, geofence_id: string, created_at: string) =>
 
 const closet = (user_id: string, ...ids: string[]) => ids.map((gear_id) => ({ user_id, gear_id, count: 1 }));
 const offer = (from_id: string, give_gear: string, want_gear: string | null) =>
-  ({ id: `offer-${from_id}-${Date.now()}`, from_id, to_id: ME, give_gear, want_gear, created_at: at(0), accepted_at: null });
+  ({ id: `offer-${from_id}-${Date.now()}`, from_id, to_id: ME, give_gear, want_gear, created_at: at(0) });
 
 /** What the app only reads, fresh from the build. */
 const catalog = (): Tables => ({ mountains, badges, trail_maps: trailMaps as TrailMapRow[], packs, gear });
@@ -265,7 +265,7 @@ class Query implements PromiseLike<{ data: any; error: any }> {
   }
   insert(row: Row) {
     this.change = () => {
-      const added: Row = this.table === 'trades' ? { ...row, id: `offer-${Date.now()}`, created_at: at(0), accepted_at: null } : { status: 'pending', ...row };
+      const added: Row = this.table === 'trades' ? { ...row, id: `offer-${Date.now()}`, created_at: at(0) } : { status: 'pending', ...row };
       db[this.table].push(added);
       // The sample riders say yes, to friendship and to any trade.
       if (this.table === 'trades') setTimeout(() => { if (db.trades.includes(added)) { try { trade(added); } catch { /* traded away since */ } save(); } }, 6000);

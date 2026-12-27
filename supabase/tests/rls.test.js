@@ -336,6 +336,7 @@ describe('gear', () => {
     for (const u of [owner, friend, stranger]) {
       await admin.from('trades').delete().eq('from_id', u.id);
       await admin.from('user_gear').delete().eq('user_id', u.id);
+      await admin.from('trade_counts').delete().eq('user_id', u.id);
     }
   });
 
@@ -405,7 +406,7 @@ describe('gear', () => {
     await refused(offer(owner, friend, 'pom-beanie', 'hero-cape'));    // not theirs
     await refused(offer(owner, stranger, 'pom-beanie'));               // not a friend
     await refused(friend.db.from('trades').insert({ from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie' })); // forged
-    await refused(owner.db.from('trades').insert({ from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie', accepted_at: soon(0) }));
+    await refused(owner.db.from('trades').insert({ from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie', id: owner.id }));
     expect((await offer(owner, friend, 'pom-beanie', 'camo-pants')).error).toBeNull();
     await refused(offer(owner, friend, 'pom-beanie'));                 // one at a time
     expect(await rows(friend.db.from('trades').select())).toHaveLength(1);
@@ -438,17 +439,22 @@ describe('gear', () => {
     expect(await rows(owner.db.from('trades').select())).toHaveLength(0);
   });
 
-  test('ten trades a day', async () => {
-    await own(owner, 'pom-beanie', 12);
-    const done = { from_id: owner.id, to_id: friend.id, give_gear: 'pom-beanie' };
-    await admin.from('trades').insert([
-      ...Array.from({ length: 9 }, () => ({ ...done, accepted_at: soon(-60) })),
-      ...Array.from({ length: 5 }, () => ({ ...done, accepted_at: soon(-25 * 60) })), // yesterday's don't count
-    ]);
-    const send = async () => friend.db.rpc('accept_trade', { p_id: (await offer(owner, friend, 'pom-beanie')).data.id });
-    expect((await send()).error).toBeNull();
-    await refused(send());
-    expect(await has(friend, 'pom-beanie')).toBe(1);
+  test('ten trades a day, even if the other side deletes their account', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await admin.from('trade_counts').insert({ user_id: friend.id, count: 10, day: '2020-01-01' }); // an old day doesn't count
+    const giver = await rider('giver');
+    await admin.from('friendships').insert({ requester_id: giver.id, addressee_id: friend.id, status: 'accepted' });
+    await own(giver, 'pom-beanie');
+    expect((await friend.db.rpc('accept_trade', { p_id: (await offer(giver, friend, 'pom-beanie')).data.id })).error).toBeNull();
+    expect((await giver.db.rpc('delete_account')).error).toBeNull();
+    expect(await rows(admin.from('trade_counts').select().eq('user_id', friend.id))).toEqual([{ user_id: friend.id, day: today, count: 1 }]);
+
+    await admin.from('trade_counts').update({ count: 10 }).eq('user_id', friend.id);
+    await own(owner, 'pom-beanie');
+    await refused(friend.db.rpc('accept_trade', { p_id: (await offer(owner, friend, 'pom-beanie')).data.id }));
+    expect([await has(owner, 'pom-beanie'), await has(friend, 'pom-beanie')]).toEqual([1, 1]);
+    await refused(friend.db.from('trade_counts').select());
+    await refused(friend.db.from('trade_counts').delete().eq('user_id', friend.id));
   });
 });
 
@@ -458,7 +464,7 @@ describe('blocking and deletion', () => {
     await admin.from('user_gear').upsert({ user_id: friend.id, gear_id: 'pom-beanie' });
     expect((await friend.db.from('trades').insert({ from_id: friend.id, to_id: owner.id, give_gear: 'pom-beanie' })).error).toBeNull();
     expect((await owner.db.rpc('block_rider', { p_id: friend.id })).error).toBeNull();
-    expect(await rows(admin.from('trades').select().eq('from_id', friend.id).is('accepted_at', null))).toHaveLength(0);
+    expect(await rows(admin.from('trades').select().eq('from_id', friend.id))).toHaveLength(0);
     await friend.db.from('friendships').delete().eq('addressee_id', owner.id);
     await friend.db.from('friendships').delete().eq('requester_id', owner.id);
     await refused(friend.db.from('friendships').insert({ requester_id: friend.id, addressee_id: owner.id }));
