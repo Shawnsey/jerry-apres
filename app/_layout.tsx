@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { signOut } from '../src/lib/auth';
+import { refreshCatalog, useCatalogState } from '../src/lib/catalog';
 import { useDeviceSettings } from '../src/lib/deviceSettings';
 import { getSharing, refreshGeofences } from '../src/lib/location';
 import { SessionProvider, useSession } from '../src/lib/session';
@@ -48,8 +49,16 @@ function Music() {
 
 function Navigator() {
   const { session, profile, pushToken, error, reload } = useSession();
+  const catalog = useCatalogState();
   const signedIn = Boolean(session);
   const onboarded = signedIn && Boolean(profile?.onboarded_at);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    refreshCatalog();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && refreshCatalog());
+    return () => sub.remove();
+  }, [signedIn]);
 
   useEffect(() => {
     if (!onboarded) return;
@@ -63,11 +72,12 @@ function Navigator() {
   }, [onboarded]);
 
   if (session === undefined) return <Loading />;
-  if (signedIn && !profile) {
-    if (!error) return <Loading />;
+  if (signedIn && (!profile || !catalog.data)) {
+    const problem = error ?? catalog.error;
+    if (!problem) return <Loading />;
     return (
       <Screen title="No signal?">
-        <ErrorNote error={error} retry={reload} />
+        <ErrorNote error={problem} retry={() => { reload(); refreshCatalog(); }} />
         <Button label="Log out" kind="quiet" onPress={() => signOut(pushToken)} />
       </Screen>
     );

@@ -27,6 +27,12 @@ port = 54323
 enabled = true
 port = 54324
 
+# Trail map pictures. Anyone may read them; with no storage policies, no app can write.
+[storage.buckets.maps]
+public = true
+allowed_mime_types = ["image/png"]
+objects_path = "./maps"
+
 [auth]
 enabled = true
 site_url = "jerryapres://auth-callback"

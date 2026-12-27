@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "badges": {
                   Row: {
-                    "description": string,"id": string,"name": string,"sprite": string
+                    "art": Json | null,"description": string,"id": string,"name": string,"sprite": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "description": string,"id": string,"name": string,"sprite": string
+                    "art"?: Json | null,"description": string,"id": string,"name": string,"sprite": string
                   }
                   Update: {
-                    "description"?: string,"id"?: string,"name"?: string,"sprite"?: string
+                    "art"?: Json | null,"description"?: string,"id"?: string,"name"?: string,"sprite"?: string
                   }
                   Relationships: [
                     
@@ -143,14 +143,14 @@ isOneToOne: true
                   ]
                 },"mountains": {
                   Row: {
-                    "id": string,"lat": number,"lng": number,"name": string,"place": string,"timezone": string
+                    "id": string,"lat": number,"lng": number,"name": string,"place": string,"radius_m": number,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id": string,"lat": number,"lng": number,"name": string,"place": string,"timezone": string
+                    "id": string,"lat": number,"lng": number,"name": string,"place": string,"radius_m"?: number,"timezone": string
                   }
                   Update: {
-                    "id"?: string,"lat"?: number,"lng"?: number,"name"?: string,"place"?: string,"timezone"?: string
+                    "id"?: string,"lat"?: number,"lng"?: number,"name"?: string,"place"?: string,"radius_m"?: number,"timezone"?: string
                   }
                   Relationships: [
                     
@@ -254,6 +254,20 @@ isOneToOne: false
       referencedRelation: "mountains"
       referencedColumns: ["id"]
     }
+                  ]
+                },"trail_maps": {
+                  Row: {
+                    "control_points": Json,"height": number,"id": string,"path": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "control_points": Json,"height": number,"id": string,"path": string,"width": number
+                  }
+                  Update: {
+                    "control_points"?: Json,"height"?: number,"id"?: string,"path"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    
                   ]
                 },"user_badges": {
                   Row: {

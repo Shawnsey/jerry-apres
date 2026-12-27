@@ -2,7 +2,10 @@
 // geofence while the app was closed still pops up on the next open.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type Badge = { id: string; name: string; description: string; sprite: string };
+/** `locked` is the palette for a badge not earned yet: same shapes, no color. */
+export type BadgeArt = { rows: string[]; palette: Record<string, string>; locked: Record<string, string> };
+/** No art: a badge queued by a build from before art came with it. */
+export type Badge = { id: string; name: string; description: string; art?: BadgeArt | null };
 
 const KEY = 'pending-badges';
 const listeners = new Set<() => void>();

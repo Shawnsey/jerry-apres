@@ -1,8 +1,8 @@
 import { ago, distanceMeters, endingSoon, formatDistance, isThirteen, projector, resortAt, shouldUpload } from '../lib/geo';
-import maps from '../pixel/maps.json';
+import landmarks from '../../tools/maps/base-control-points.json';
 
-const blue = { id: 'blue', lat: 40.815, lng: -75.515 };
-const loon = { id: 'loon', lat: 44.046, lng: -71.636 };
+const blue = { id: 'blue', lat: 40.815, lng: -75.515, radius_m: 3000 };
+const loon = { id: 'loon', lat: 44.046, lng: -71.636, radius_m: 3000 };
 
 test('distance and its units', () => {
   expect(distanceMeters(blue, loon) / 1000).toBeGreaterThan(450);
@@ -15,11 +15,13 @@ test('distance and its units', () => {
 test('a point is at a resort only when close to it', () => {
   expect(resortAt({ lat: 40.822, lng: -75.514 }, [loon, blue])?.id).toBe('blue');
   expect(resortAt({ lat: 40.0, lng: -75.0 }, [blue, loon])).toBeNull();
+  expect(resortAt({ lat: 40.822, lng: -75.514 }, [{ ...blue, radius_m: 500 }])).toBeNull();
 });
 
-test.each(Object.entries(maps))('the %s map puts its landmarks where the art has them', (_name, map) => {
-  const project = projector(map.controlPoints);
-  for (const p of map.controlPoints) {
+test.each(Object.entries(landmarks))('the %s map puts its landmarks where the art has them', (_name, points) => {
+  const controlPoints = points.map((p) => ({ ...p, x: Math.round(p.x * 480), y: Math.round(p.y * 320) }));
+  const project = projector(controlPoints);
+  for (const p of controlPoints) {
     const at = project(p);
     expect(Math.abs(at.x - p.x)).toBeLessThanOrEqual(3);
     expect(Math.abs(at.y - p.y)).toBeLessThanOrEqual(3);

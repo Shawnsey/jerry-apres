@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { useCatalog } from '../../src/lib/catalog';
 import { ago } from '../../src/lib/geo';
 import { recentCheckIns } from '../../src/lib/riders';
 import { useSession } from '../../src/lib/session';
@@ -15,20 +16,20 @@ import { BadgeGrid } from '../../src/ui/BadgeGrid';
 export default function FriendScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useSession().profile!.id;
+  const catalog = useCatalog();
   const [failed, setFailed] = useState<string | null>(null);
   const { data, error, loading, reload } = useLoad(async () => {
     // No row means RLS hides it.
     const { data: rider } = await supabase.from('profiles').select().eq('id', id).maybeSingle().throwOnError();
     if (!rider) return { rider: null };
-    const [link, badges, earned, checkIns] = await Promise.all([
+    const [link, earned, checkIns] = await Promise.all([
       // Only your own rows are readable, so any accepted one for this id is ours.
       must(supabase.from('friendships').select('status').eq('status', 'accepted').or(`requester_id.eq.${id},addressee_id.eq.${id}`)),
-      must(supabase.from('badges').select()),
       must(supabase.from('user_badges').select().eq('user_id', id)),
       recentCheckIns([id]),
     ]);
     const mine = new Map(earned.map((e) => [e.badge_id!, e.earned_at]));
-    return { rider, isFriend: link.length > 0, earned: mine, badges: badges.filter((b) => mine.has(b.id)), checkIns: checkIns.slice(0, 10) };
+    return { rider, isFriend: link.length > 0, earned: mine, checkIns: checkIns.slice(0, 10) };
   }, [id]);
 
   const confirm = (title: string, body: string, action: () => PromiseLike<{ error: unknown }>) =>
@@ -46,6 +47,7 @@ export default function FriendScreen() {
     ]);
 
   const rider = data?.rider;
+  const badges = catalog.badges.filter((b) => data?.earned?.has(b.id));
   return (
     <Screen edges={['bottom', 'left', 'right']} onRefresh={reload} refreshing={loading && Boolean(data)}>
       <ErrorNote error={failed ?? error} retry={reload} />
@@ -60,7 +62,7 @@ export default function FriendScreen() {
           </View>
 
           <Txt kind="heading">Badges</Txt>
-          {data.badges.length ? <BadgeGrid badges={data.badges} earned={data.earned} /> : <Txt kind="muted">No badges yet.</Txt>}
+          {badges.length ? <BadgeGrid badges={badges} earned={data.earned} /> : <Txt kind="muted">No badges yet.</Txt>}
 
           <Txt kind="heading">Recent check-ins</Txt>
           {data.checkIns.length ? data.checkIns.map((c) => (

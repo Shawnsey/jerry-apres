@@ -2,6 +2,7 @@
 // (`npx supabase start`). Run with `npm run test:rls`.
 const { execSync } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
+const { PNG } = require('pngjs');
 
 const env = Object.fromEntries(execSync('npx supabase status -o env', { stdio: ['ignore', 'pipe', 'ignore'] })
   .toString().split('\n').map((l) => l.match(/^(\w+)="(.*)"/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -145,10 +146,12 @@ describe('check-ins and badges', () => {
     await refused(owner.db.from('badges').insert({ id: 'mine', name: 'x', description: 'x', sprite: 'x' }));
     await refused(owner.db.from('geofences').delete().eq('id', 'blue-base'));
     await refused(owner.db.from('mountains').update({ name: 'x' }).eq('id', 'blue'));
+    await refused(owner.db.from('trail_maps').update({ path: 'x' }).eq('id', 'blue'));
     await refused(owner.db.from('ski_features').delete().eq('mountain', 'blue'));
     await refused(anon.rpc('check_in', here(BLUE_BASE)));
     expect(await rows(owner.db.from('badges').select())).toHaveLength(10);
     expect(await rows(anon.from('badges').select())).toHaveLength(0);
+    expect(await rows(anon.from('trail_maps').select())).toHaveLength(0);
   });
 
   const status = async (args) => (await owner.db.rpc('check_in', args)).data?.status;
@@ -202,6 +205,46 @@ describe('check-ins and badges', () => {
     expect(spots[0].mountain).toBe('loon');
     for (const s of spots) expect(s.radius_m).toBeGreaterThanOrEqual(100);
     expect(await rows(owner.db.rpc('nearest_geofences', { p_lat: 44.04, p_lng: -71.63, p_limit: 2 }))).toHaveLength(2);
+  });
+});
+
+describe('mountain art', () => {
+  test('every badge has 64x64 art in known colors, each one different', async () => {
+    const badges = await rows(owner.db.from('badges').select());
+    expect(badges).toHaveLength(10);
+    for (const { art } of badges) {
+      expect(art.rows).toHaveLength(64);
+      for (const row of art.rows) {
+        expect(row).toHaveLength(64);
+        for (const c of row) if (c !== '.') expect(art.palette[c] && art.locked[c]).toMatch(/^#[0-9a-f]{6}$/);
+      }
+    }
+    expect(new Set(badges.map((b) => b.art.rows.join())).size).toBe(10);
+  });
+
+  test('a newly earned badge arrives with its art', async () => {
+    const { badges } = (await friend.db.rpc('check_in', here(BLUE_BASE))).data;
+    expect(badges.find((b) => b.id === 'blue-base').art.rows).toHaveLength(64);
+  });
+
+  test('every mountain has a map picture anyone can download and no app can change', async () => {
+    const mountains = await rows(owner.db.from('mountains').select());
+    const maps = await rows(owner.db.from('trail_maps').select());
+    expect(maps.map((m) => m.id).sort()).toEqual([...mountains.map((m) => m.id), 'region'].sort());
+    for (const map of maps) {
+      const res = await fetch(anon.storage.from('maps').getPublicUrl(map.path).data.publicUrl);
+      expect(res.status).toBe(200);
+      const png = PNG.sync.read(Buffer.from(await res.arrayBuffer()));
+      expect([png.width, png.height]).toEqual([map.width, map.height]);
+    }
+    const [{ path }] = maps;
+    const fake = new Blob(['x'], { type: 'image/png' });
+    for (const db of [owner.db, anon]) {
+      await refused(db.storage.from('maps').upload('fake.png', fake));
+      await refused(db.storage.from('maps').upload(path, fake, { upsert: true }));
+      await db.storage.from('maps').remove([path]);
+    }
+    expect((await fetch(anon.storage.from('maps').getPublicUrl(path).data.publicUrl)).status).toBe(200);
   });
 });
 

@@ -1,13 +1,6 @@
-// Tab icons (12x12), original pixel maps, and the badge art (64x64) that
-// tools/make-badges.mjs draws into badges.json.
-import badges from './badges.json';
-
+// Tab icons (12x12), original pixel maps. Badge art (64x64) comes from Supabase
+// (`badges.art`, drawn by tools/make-badges.mjs).
 export const BADGE_SIZE = 64;
-/** Keyed by `badges.sprite`. */
-export const BADGE_ART: Record<string, string[]> = badges.art;
-export const PALETTE: Record<string, string> = badges.palette;
-/** Unearned badges: same shapes, no color. */
-export const LOCKED: Record<string, string> = badges.locked;
 
 export const ICONS: Record<string, string[]> = {
   map: [
