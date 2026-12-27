@@ -18,6 +18,7 @@ const MODULES = {
 // Matched after resolving, because these are imported by relative path.
 const FILES = [
   [/^.*\/src\/lib\/supabase\.ts$/, demo('supabase.ts')],
+  [/^.*\/expo-linking\/build\/(ExpoLinking|RNLinking)\.web\.js$/, demo('linking.ts')],
   // React Native Web's Alert does nothing.
   [/^.*\/react-native-web\/dist\/(cjs\/)?exports\/Alert\/index\.js$/, demo('alert.tsx')],
   // The phone's router: the browser one rewrites the page's address, which breaks a
