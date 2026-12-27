@@ -46,6 +46,13 @@ talks to whichever backend `.env.local` named when it was built.
 adb install -r android\app\build\outputs\apk\release\app-release.apk
 ```
 
+## Playable demo
+
+`npm run demo` builds the app for a browser into `dist/`: the real screens with
+sample friends, a made-up backend and a bar to pick where you are. Nothing
+leaves the page. `npx expo start --web` runs the same thing live. The web build
+is only this demo; `metro.config.js` swaps in the stand-ins from `demo/`.
+
 ## Check it
 
 ```bash

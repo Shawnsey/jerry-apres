@@ -10,23 +10,25 @@ const toneOf = (n) => {
   return i > 0.97 ? 0 : i > 0.72 ? 1 : i > 0.42 ? 2 : i > 0.16 ? 3 : 4;
 };
 
-let drawn = 0;
-const order = new Map();
+// Counts parts across every layer a tool draws, so a part name used twice keeps its first place.
+const shared = { drawn: 0, order: new Map() };
 
 export class Layer {
   px = new Map();
+  /** Marks the pixels drawn from here on, so rows() can pick them out of a finished scene. */
+  slot = '';
   /** W and H: canvas size in art pixels. KEYS: five palette keys, highlight to deep shadow, per material. */
-  constructor({ W, H, KEYS }) {
-    Object.assign(this, { W, H, KEYS });
+  constructor({ W, H, KEYS }, stack = shared) {
+    Object.assign(this, { W, H, KEYS, stack });
   }
   partOf(opt) {
-    const part = opt.part ?? `shape${drawn}`;
-    if (!order.has(part)) order.set(part, drawn);
-    drawn++;
+    const part = opt.part ?? `shape${this.stack.drawn}`;
+    if (!this.stack.order.has(part)) this.stack.order.set(part, this.stack.drawn);
+    this.stack.drawn++;
     return part;
   }
   put(x, y, mat, tone, part) {
-    if (x >= 0 && y >= 0 && x < this.W && y < this.H) this.px.set(y * this.W + x, { x, y, mat, tone, part });
+    if (x >= 0 && y >= 0 && x < this.W && y < this.H) this.px.set(y * this.W + x, { x, y, mat, tone, part, slot: this.slot });
   }
   ellipse(cx, cy, rx, ry, mat, opt = {}) {
     const part = this.partOf(opt);
@@ -78,7 +80,14 @@ export class Layer {
     for (const p of this.px.values()) if (p.y >= y0 && p.y <= y1 && p.mat === from) p.mat = to;
     return this;
   }
-  finish({ outline = true } = {}) {
+  /** Recolors one material pixel by pixel, keeping the shading: `pick(x, y)` returns a material, or nothing to leave it. */
+  pattern(from, pick) {
+    for (const p of this.px.values()) if (p.mat === from && p.slot === this.slot) p.mat = pick(p.x, p.y) ?? from;
+    return this;
+  }
+  /** Shadows between shapes, then the outline and rim light. */
+  shade({ outline = true } = {}) {
+    const { order } = this.stack;
     const at = (x, y) => this.px.get(y * this.W + x);
     const near = (p) => [at(p.x - 1, p.y), at(p.x + 1, p.y), at(p.x, p.y - 1), at(p.x, p.y + 1)];
     const shadowed = [...this.px.values()].filter((p) => near(p).some((q) => q && order.get(q.part) > order.get(p.part)));
@@ -90,18 +99,26 @@ export class Layer {
       for (const p of rim) p.tone = Math.max(0, Math.min(p.tone, 4) - 3);
       for (const p of edge) p.mat = 'outline';
     }
-    const all = [...this.px.values()];
+    return this;
+  }
+  /** The pixel map of what is drawn, or of the pixels `keep` picks, cropped to fit. */
+  rows(keep = () => true) {
+    const all = [...this.px.values()].filter(keep);
+    const drawn = new Map(all.map((p) => [p.y * this.W + p.x, p]));
     const x0 = Math.min(...all.map((p) => p.x)), x1 = Math.max(...all.map((p) => p.x));
     const y0 = Math.min(...all.map((p) => p.y)), y1 = Math.max(...all.map((p) => p.y));
     const rows = [];
     for (let y = y0; y <= y1; y++) {
       let row = '';
       for (let x = x0; x <= x1; x++) {
-        const p = at(x, y);
+        const p = drawn.get(y * this.W + x);
         row += !p ? '.' : p.mat === 'outline' ? 'z' : p.mat === 'shadow' ? '~' : this.KEYS[p.mat][p.tone];
       }
       rows.push(row);
     }
     return { x: x0, y: y0, rows };
+  }
+  finish(options) {
+    return this.shade(options).rows();
   }
 }

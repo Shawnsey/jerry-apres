@@ -11,6 +11,7 @@ Jerry Après: a 16-bit style native mobile app (iPhone and Android, React Native
 - `npm run typecheck`, `npm test` (app logic and pixel art, Jest)
 - `npm run test:rls`: every RLS policy as owner, friend and stranger; needs `npx supabase start` (Docker)
 - `npm run android`: development build; see README.md for the local setup
+- `npm run demo`: the playable browser demo in `dist/`. `demo/supabase.ts` copies the tables, badges and check-in rules by hand, so update it with the migrations
 - See the logo mark or avatar in a browser: `brand/logo-preview.html`, `avatar/preview.html`
 - Expo's APIs change every SDK: check the docs for the installed version before using one
 

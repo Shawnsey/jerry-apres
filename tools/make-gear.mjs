@@ -1,0 +1,97 @@
+// Draws a pack of gear and writes the migration that puts it in the app, plus a
+// copy for the browser demo.
+//   node tools/make-gear.mjs first-tracks
+// Reads tools/gear/<pack>.mjs; first-tracks.mjs explains the format. Once a pack's
+// migration is merged, give the pack a new `migration` name so changes apply again.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+import { STANDARD, blank, cut } from './rider.mjs';
+import { Layer } from './pixel-layer.mjs';
+
+const { KEYS, PALETTE, SHADES, SLOTS, tones } = createRequire(import.meta.url)('../avatar/avatar.js');
+
+const name = process.argv[2];
+if (!name) throw new Error('usage: node tools/make-gear.mjs <file in tools/gear, without .mjs>');
+const { default: pack } = await import(`./gear/${name}.mjs`);
+
+const RARITIES = ['common', 'rare', 'epic'];
+// Drawn alone: nothing else on the rider casts a shadow on them.
+const ALONE = ['board', 'back', 'neck'];
+
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+
+function draw(piece) {
+  const { slot, shades = {} } = piece;
+  // A piece's own colors borrow the letters of materials it doesn't use.
+  const free = ['boots', 'mittens', 'pants', 'board', 'goggles', 'helmet', 'jacket', 'skin'].filter((m) => m !== slot && !(piece.uses ?? []).includes(m));
+  const keys = { ...KEYS }, palette = {}, borrowed = new Set();
+  Object.entries(shades).forEach(([material, colors], i) => {
+    check(free[i], `${piece.id}: too many shades`);
+    keys[material] = KEYS[free[i]];
+    borrowed.add(free[i]);
+    tones(colors).forEach((c, t) => { palette[KEYS[free[i]][t]] = c; });
+  });
+  const pixels = (fn) => {
+    let l;
+    if (ALONE.includes(slot)) {
+      l = blank(keys);
+      l.slot = slot;
+      fn(l, STANDARD);
+      l.shade();
+    } else {
+      const outfit = { ...STANDARD, [slot]: (layer) => fn(layer, STANDARD) };
+      if (slot === 'helmet') outfit.shell = piece.shell && ((layer) => piece.shell(layer, STANDARD));
+      l = cut(slot, outfit, keys);
+    }
+    for (const p of l.px.values()) check(!borrowed.has(p.mat), `${piece.id}: add '${p.mat}' to uses`);
+    return l.rows();
+  };
+  const art = pixels(piece.draw);
+  if (piece.ski) art.ski = pixels(piece.ski);
+  if (Object.keys(palette).length) art.palette = palette;
+  return art;
+}
+
+/** The wrapped pack: a foil pouch in two colors with a snowflake. */
+function wrapper([main, accent]) {
+  const l = new Layer({ W: 64, H: 64, KEYS: { main: 'abcde', accent: 'fghij', snow: 'klmno' } });
+  l.poly([[12, 10], [52, 10], [54, 32], [52, 56], [12, 56], [10, 32]], 'main', { part: 'pouch', round: 0.8 })
+    .band(16, 18, 'main', 'accent').band(48, 50, 'main', 'accent')
+    .poly([[10, 4], [54, 4], [54, 11], [10, 11]], 'main', { part: 'top', ny: -0.3 })
+    .poly([[10, 54], [54, 54], [54, 61], [10, 61]], 'main', { part: 'bottom', ny: 0.3 });
+  for (let x = 13; x < 54; x += 4) l.line([[x, 5], [x, 9]], { delta: 1 }).line([[x, 56], [x, 60]], { delta: 1 });
+  l.line([[17, 20], [15, 32], [17, 46]], { delta: -1 }).line([[44, 21], [47, 30]], { delta: -2 });
+  l.ellipse(32, 33, 14, 13.5, 'accent', { part: 'seal', flat: 0.6 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + Math.PI / 6, at = (r, turn = 0) => [32 + r * Math.cos(a + turn), 33 + r * Math.sin(a + turn)];
+    for (const [from, to] of [[at(0), at(10)], [at(6), at(9, 0.4)], [at(6), at(9, -0.4)]]) l.line([from, to], { to: 'snow', tone: 0 });
+  }
+  const palette = { z: PALETTE.z };
+  Object.entries({ abcde: main, fghij: accent, klmno: 'offWhite' }).forEach(([letters, color]) =>
+    tones(SHADES[color]).forEach((c, t) => { palette[letters[t]] = c; }));
+  return { rows: l.finish().rows, palette };
+}
+
+check(/^\d{14}_\w+\.sql$/.test(pack.migration), 'migration: a file name like 20261227100002_first_tracks.sql');
+check(pack.gear.length >= 3, 'a pack needs at least 3 pieces');
+check(new Set(pack.gear.map((g) => g.id)).size === pack.gear.length, 'two pieces share an id');
+const gear = pack.gear.map((g) => {
+  check(/^[a-z0-9-]{1,40}$/.test(g.id) && SLOTS.includes(g.slot) && RARITIES.includes(g.rarity), `${g.id}: bad id, slot or rarity`);
+  return { id: g.id, name: g.name, slot: g.slot, rarity: g.rarity, pack_id: pack.id, art: draw(g) };
+});
+const row = { id: pack.id, name: pack.name, description: pack.description, starts_on: pack.starts_on ?? null, art: wrapper(pack.colors) };
+
+const q = (v) => (v === null ? 'null' : `'${String(typeof v === 'object' ? JSON.stringify(v) : v).replaceAll("'", "''")}'`);
+const upsert = (table, rows) => {
+  const columns = Object.keys(rows[0]);
+  return `insert into public.${table} (${columns.join(', ')}) values
+${rows.map((r) => `(${columns.map((c) => q(r[c])).join(', ')})`).join(',\n')}
+on conflict (id) do update set ${columns.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')};
+`;
+};
+writeFileSync(new URL(`../supabase/migrations/${pack.migration}`, import.meta.url),
+  `-- Generated by tools/make-gear.mjs from tools/gear/${name}.mjs.\n${upsert('packs', [row])}${upsert('gear', gear)}`);
+mkdirSync(new URL('../demo/gear/', import.meta.url), { recursive: true });
+writeFileSync(new URL(`../demo/gear/${name}.json`, import.meta.url), `${JSON.stringify({ pack: row, gear })}\n`);
+console.log(`wrote ${pack.migration} and demo/gear/${name}.json: ${gear.map((g) => g.id).join(', ')}`);
