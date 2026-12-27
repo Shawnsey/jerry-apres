@@ -2,8 +2,8 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text,
-  TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text,
+  TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -57,9 +57,19 @@ export function Txt({ kind = 'body', style, ...props }: TxtProps) {
   return <Text {...props} accessibilityRole={kind === 'title' || kind === 'heading' ? 'header' : props.accessibilityRole} style={[styles[kind], style]} />;
 }
 
-export function Screen({ title, header, children, onRefresh, refreshing = false, edges = ['top', 'left', 'right'] }: {
-  title?: string; header?: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; edges?: ('top' | 'bottom' | 'left' | 'right')[];
+export function Screen({ title, header, note, footer, children, onRefresh, edges = ['top', 'left', 'right'] }: {
+  title?: string; header?: ReactNode; children: ReactNode; onRefresh?: () => Promise<unknown>; edges?: ('top' | 'bottom' | 'left' | 'right')[];
+  /** Pinned at the bottom: what the last action did, over the screen's main button. */
+  note?: ReactNode; footer?: ReactNode;
 }) {
+  const { height } = useWindowDimensions();
+  // Only a pull shows the spinner: on iPhone it moves the page, and the map reloads by itself every 30 s.
+  const [pulled, setPulled] = useState(false);
+  const pull = onRefresh && (async () => {
+    setPulled(true);
+    await onRefresh();
+    setPulled(false);
+  });
   const heading = title ? <Txt kind="title">{title}</Txt> : null;
   // On short screens a pinned header would leave the field being typed in behind the keyboard.
   const [typing, setTyping] = useState(false);
@@ -78,11 +88,18 @@ export function Screen({ title, header, children, onRefresh, refreshing = false,
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.offWhite} />}
+          refreshControl={pull && <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={color.offWhite} />}
         >
           {header ? null : heading}
           {children}
         </ScrollView>
+        {note || footer ? (
+          <View style={styles.footer}>
+            {/* At the largest text sizes a long note scrolls, so it never pushes the button away. */}
+            {note ? <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} contentContainerStyle={styles.gap} keyboardShouldPersistTaps="handled">{note}</ScrollView> : null}
+            {footer}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -139,13 +156,13 @@ export function Input({ label, ...props }: TextInputProps & { label: string }) {
 }
 
 /** One choice out of a few. */
-export function Choices<T extends string | number>({ label, value, options, onChange }: {
-  label: string; value: T | null; options: { value: T; label: string; swatch?: string[] }[]; onChange: (v: T) => void;
+export function Choices<T extends string | number>({ label, value, options, onChange, disabled = false }: {
+  label: string; value: T | null; options: { value: T; label: string; swatch?: string[] }[]; onChange: (v: T) => void; disabled?: boolean;
 }) {
   return (
     <View style={styles.gap} accessibilityRole="radiogroup" accessibilityLabel={label}>
       <Txt kind="muted">{label}</Txt>
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, disabled && styles.off]}>
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -153,7 +170,8 @@ export function Choices<T extends string | number>({ label, value, options, onCh
               key={o.value}
               onPress={() => onChange(o.value)}
               accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              disabled={disabled}
+              accessibilityState={{ checked: on, disabled }}
               accessibilityLabel={o.label}
               hitSlop={4}
             >
@@ -176,8 +194,8 @@ export function Choices<T extends string | number>({ label, value, options, onCh
 }
 
 /** One choice out of a list that can grow long: closed, it shows only what's picked. It opens in place, so a pinned header stays in view. */
-export function Dropdown<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void;
+export function Dropdown<T extends string>({ label, value, options, onChange, disabled = false }: {
+  label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value)?.label ?? 'Pick one';
@@ -186,6 +204,9 @@ export function Dropdown<T extends string>({ label, value, options, onChange }: 
       <Txt kind="muted">{label}</Txt>
       <Pressable
         onPress={() => setOpen(!open)}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        style={disabled && styles.off}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current}`}
         aria-expanded={open}
@@ -229,20 +250,17 @@ export function Toggle({ label, hint, value, onChange, disabled }: {
   label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean;
 }) {
   return (
-    <View style={styles.row}>
+    // The whole row is the switch: easier to hit with gloves on.
+    <Pressable onPress={() => onChange(!value)} disabled={disabled} accessibilityRole="switch" accessibilityLabel={label}
+      accessibilityHint={hint} accessibilityState={{ checked: value, disabled }} style={[styles.row, styles.toggle, disabled && styles.off]}>
       <View style={styles.fill}>
         <Txt>{label}</Txt>
         {hint ? <Txt kind="muted">{hint}</Txt> : null}
       </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        trackColor={{ true: color.teal, false: color.edge }}
-        thumbColor={color.offWhite}
-      />
-    </View>
+      <View pointerEvents="none" aria-hidden>
+        <Switch value={value} disabled={disabled} trackColor={{ true: color.teal, false: color.edge }} thumbColor={color.offWhite} focusable={false} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -252,7 +270,21 @@ export const Loading = () => (
   </View>
 );
 
+/** Android reads live regions out by itself; an iPhone has to be told. */
+function useSpoken(text?: string | null) {
+  useEffect(() => {
+    if (text && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+
+/** What an action did. */
+export function Note({ text }: { text?: string | null }) {
+  useSpoken(text);
+  return text ? <PixelBox><Txt accessibilityLiveRegion="polite">{text}</Txt></PixelBox> : null;
+}
+
 export function ErrorNote({ error, retry }: { error?: string | null; retry?: () => void }) {
+  useSpoken(error);
   if (!error) return null;
   return (
     <PixelBox shades={art.SHADES.magenta}>
@@ -266,6 +298,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ink },
   content: { padding: space(4), gap: space(4), paddingBottom: space(10) },
   header: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2), gap: space(2) },
+  footer: { paddingHorizontal: space(4), paddingVertical: space(2), gap: space(2), borderTopWidth: 4, borderTopColor: color.edge },
+  toggle: { minHeight: 48 },
+  off: { opacity: 0.5 },
   title: { fontFamily: font.pixel, fontSize: 24, color: color.yellow },
   heading: { fontFamily: font.pixel, fontSize: 16, color: color.offWhite },
   body: { fontSize: 16, lineHeight: 22, color: color.offWhite },

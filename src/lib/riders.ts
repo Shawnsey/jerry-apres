@@ -35,6 +35,6 @@ export function whereabouts(
     if (isStale(live, now)) parts.push(`last seen ${ago(live.updated_at, now)}`);
     return parts.join(' · ');
   }
-  if (!checkIn) return 'At home';
-  return `At home · checked in at ${checkIn.geofences?.name}, ${checkIn.mountains?.name} ${ago(checkIn.created_at, now)}`;
+  if (!checkIn) return 'Not sharing right now';
+  return `Checked in at ${checkIn.geofences?.name}, ${checkIn.mountains?.name} ${ago(checkIn.created_at, now)}`;
 }

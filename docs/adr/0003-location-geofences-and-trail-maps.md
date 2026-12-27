@@ -86,7 +86,7 @@ scope unless a later ADR changes that rule.
    control points** (summit, base lodge, top and bottom of a lift) paired with
    real coordinates. Friend avatars are placed through those points, drawn on
    whole pixels.
-5. A friend not at a resort shows on a pixel-art region map, or as "at home".
+5. A friend not at a resort shows on a pixel-art region map, or as "not sharing right now".
 
 ### Starter mountains
 

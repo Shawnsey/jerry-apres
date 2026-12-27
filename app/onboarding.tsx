@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import art from '../avatar/avatar';
-import { signOut } from '../src/lib/auth';
+import { confirmSignOut, signOut } from '../src/lib/auth';
 import { mountainOptions, useCatalog } from '../src/lib/catalog';
 import { saveProfile, USERNAME } from '../src/lib/profile';
 import { useSession } from '../src/lib/session';
@@ -21,6 +21,7 @@ export default function Onboarding() {
   const [home, setHome] = useState<string | null>(null);
   const [look, setLook] = useState(() => art.normalizeLook(profile?.avatar));
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
@@ -55,11 +56,13 @@ export default function Onboarding() {
       {username && !validName ? <Txt kind="muted">3-20 characters: a-z, 0-9 and _.</Txt> : null}
       <Input label="Name shown to friends" value={name} onChangeText={setName} maxLength={40} />
       <RiderPicker value={rider} onChange={setRider} />
-      <Dropdown label="Home mountain" value={home} options={mountainOptions(mountains)} onChange={setHome} />
+      <Dropdown label="Home mountain (optional)" value={home} options={mountainOptions(mountains)} onChange={setHome} />
       <LookPicker value={look} onChange={setLook} />
       <ErrorNote error={error} />
+      {!validName || !name.trim() ? <Txt kind="muted">To drop in, add a {[!validName && 'username', !name.trim() && 'name'].filter(Boolean).join(' and a ')} at the top.</Txt> : null}
       <Button label="Drop in" busy={busy} disabled={!validName || !name.trim()} onPress={save} />
-      <Button label="Log out" kind="quiet" onPress={() => signOut(pushToken)} />
+      <Button label="Log out" kind="quiet" busy={leaving}
+        onPress={() => confirmSignOut(() => { setLeaving(true); signOut(pushToken).finally(() => setLeaving(false)); })} />
     </Screen>
   );
 }

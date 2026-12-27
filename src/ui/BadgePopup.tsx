@@ -4,7 +4,7 @@ import { createAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { dismiss, onBadges, pendingBadges, type Badge } from '../lib/badges';
 import { getDeviceSettings } from '../lib/deviceSettings';
@@ -43,7 +43,7 @@ export function BadgePopup() {
   if (!badge) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => dismiss(badge.id)} statusBarTranslucent>
-      <View style={styles.backdrop}>
+      <ScrollView style={styles.shade} contentContainerStyle={styles.backdrop}>
         <PopIn id={badge.id} style={styles.card}>
           <PixelBox shades={art.SHADES.yellow} padding={space(5)}>
             <View style={styles.content}>
@@ -63,13 +63,15 @@ export function BadgePopup() {
             </View>
           </PixelBox>
         </PopIn>
-      </View>
+      </ScrollView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20,12,28,0.85)', alignItems: 'center', justifyContent: 'center', padding: space(6) },
+  shade: { flex: 1, backgroundColor: 'rgba(20,12,28,0.85)' },
+  // Scrolls when large text makes the card taller than the phone.
+  backdrop: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space(6) },
   card: { width: '100%', maxWidth: 360 },
   content: { alignItems: 'center', gap: space(3) },
   center: { textAlign: 'center' },

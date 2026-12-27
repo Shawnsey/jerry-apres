@@ -7,10 +7,12 @@ import { Platform } from 'react-native';
 
 import brand from '../../brand/colors';
 import { announce, type Badge } from './badges';
-import { getDeviceSettings, loaded } from './deviceSettings';
+import { getDeviceSettings, loaded, setDeviceSettings } from './deviceSettings';
+import { ALWAYS } from './explain';
 import { endingSoon, shouldUpload, type LatLng } from './geo';
 import { cancelSharingEnd, notify, scheduleSharingEnd, warnSharingEnd } from './notifications';
 import { supabase } from './supabase';
+import { noSignal } from './useLoad';
 import { turns } from './turns';
 
 const GEOFENCE_TASK = 'jerry-geofences';
@@ -29,7 +31,7 @@ export type CheckIn = {
 
 export class PermissionDenied extends Error {
   constructor(public need: 'foreground' | 'background') {
-    super(need === 'foreground' ? 'Location permission is off.' : 'This needs location set to "Allow all the time".');
+    super(need === 'foreground' ? 'Location permission is off.' : `This needs location set to "${ALWAYS}".`);
   }
 }
 
@@ -73,7 +75,8 @@ async function report({ coords, timestamp }: Location.LocationObject): Promise<C
     p_accuracy: coords.accuracy ?? 9999,
     p_at: new Date(timestamp).toISOString(),
   });
-  if (error) throw error;
+  // It may have counted with only the answer lost, so don't call it failed.
+  if (error) throw noSignal(error) ? new Error("No signal, so we couldn't confirm your check-in. Try again in a moment.") : error;
   const result = data as CheckIn;
   await announce(result.badges ?? []);
   return result;
@@ -103,7 +106,10 @@ export async function stopGeofences() {
 export async function refreshGeofences() {
   await loaded;
   if (!getDeviceSettings().autoCheckIn || !(await signedIn())) return stopGeofences();
-  if (!(await Location.getBackgroundPermissionsAsync()).granted) return stopGeofences();
+  if (!(await Location.getBackgroundPermissionsAsync()).granted) {
+    await setDeviceSettings({ autoCheckIn: false }); // so Settings doesn't say it's on
+    return stopGeofences();
+  }
   const here = (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 })) ?? (await currentFix());
   const { latitude, longitude } = here.coords;
   const { data, error } = await supabase.rpc('nearest_geofences', { p_lat: latitude, p_lng: longitude, p_limit: NEAREST });
@@ -201,7 +207,9 @@ async function watch(expiresAt: number) {
 
 export async function startSharing(minutes: number) {
   await requireBackground();
-  const userId = (await supabase.auth.getSession()).data.session?.user.id;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  const userId = data.session?.user.id;
   if (!userId) throw new Error('Sign in to share your spot.');
   const sharing = { userId, expiresAt: Date.now() + minutes * 60_000 };
   // Upload first: if the server refuses, nothing starts tracking.

@@ -7,10 +7,11 @@ import { useCatalog } from '../../src/lib/catalog';
 import { myTrades, wardrobe, type Owned, type Trade } from '../../src/lib/gear';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
-import { message, must, useLoad } from '../../src/lib/useLoad';
+import { must, useLoad } from '../../src/lib/useLoad';
 import { Button, Dropdown, ErrorNote, Loading, PixelBox, Screen, Txt } from '../../src/ui';
 import { GearCard } from '../../src/ui/GearCard';
 import { space } from '../../src/ui/theme';
+import { useAction } from '../../src/ui/useAction';
 
 const GIFT = '';
 const options = (gear: Owned[]) => gear.map((g) => ({ value: g.id, label: g.count > 1 ? `${g.name} x${g.count}` : g.name }));
@@ -22,9 +23,7 @@ export default function TradeScreen() {
   const { gear } = useCatalog();
   const [give, setGive] = useState<string | null>(null);
   const [want, setWant] = useState(GIFT);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const { busy, run: act, note } = useAction();
 
   const { data, error, loading, reload } = useLoad(async () => {
     const [{ data: rider }, trades, mine, theirs] = await Promise.all([
@@ -38,21 +37,16 @@ export default function TradeScreen() {
     };
   }, [me, id]);
 
-  const run = async (key: string, job: () => Promise<unknown>, done: string) => {
-    setBusy(key);
-    setFailed(null);
-    setNote(null);
+  const run = (key: string, job: () => Promise<unknown>, done: string) => act(key, async () => {
     try {
       await job();
-      setNote(done);
       setGive(null);
       setWant(GIFT);
-    } catch (e) {
-      setFailed(message(e));
+      return done;
+    } finally {
+      await reload(); // a failed trade often means the offer is out of date
     }
-    await reload();
-    setBusy(null);
-  };
+  });
 
   const remove = (t: Trade) => must(supabase.from('trades').delete().eq('id', t.id).select());
   const accept = async (t: Trade) => {
@@ -79,9 +73,8 @@ export default function TradeScreen() {
   const wanting = data?.theirs.some((g) => g.id === want) ? want : GIFT;
 
   return (
-    <Screen edges={['bottom', 'left', 'right']} onRefresh={reload} refreshing={loading && Boolean(data)}>
-      <ErrorNote error={failed ?? error} retry={() => { setFailed(null); reload(); }} />
-      {note ? <PixelBox><Txt accessibilityLiveRegion="polite">{note}</Txt></PixelBox> : null}
+    <Screen edges={['bottom', 'left', 'right']} onRefresh={reload} note={note}>
+      <ErrorNote error={error} retry={reload} />
       {!data && loading ? <Loading /> : null}
       {data && !data.name ? <Txt>This rider&apos;s profile is private.</Txt> : null}
 
