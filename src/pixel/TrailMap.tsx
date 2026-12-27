@@ -1,11 +1,13 @@
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect, useImage } from '@shopify/react-native-skia';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PixelRatio, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import art from '../../avatar/avatar';
+import { message } from '../lib/useLoad';
+import { ErrorNote } from '../ui';
 import { color, font } from '../ui/theme';
 import { pixelSize, stackTags } from './art';
-import { MAPS, onMap, type MapId } from './maps';
+import { mapFile, place, type TrailMapRow } from './maps';
 import { Sprite } from './PixelArt';
 
 export type Marker = { id: string; lat: number; lng: number; look: unknown; label: string; me?: boolean; stale?: boolean };
@@ -17,21 +19,33 @@ const HEAD_W = HEAD[0].length;
  * A resort or region map with riders on whole art pixels. It fits the width at a
  * whole multiple; `zoomed` doubles that and scrolls.
  */
-export function TrailMap({ id, markers, zoomed }: { id: MapId; markers: Marker[]; zoomed: boolean }) {
-  const map = MAPS[id];
-  const image = useImage(map.image);
+export function TrailMap({ map, markers, zoomed }: { map: TrailMapRow; markers: Marker[]; zoomed: boolean }) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let shown = true;
+    setUri(null);
+    setError(null);
+    mapFile(map).then((u) => shown && setUri(u), (e) => shown && setError(message(e)));
+    return () => { shown = false; };
+  }, [map.path, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const image = useImage(uri);
   const [available, setAvailable] = useState(0);
   const scroller = useRef<ScrollViewInstance>(null);
   const density = PixelRatio.get();
   const fit = pixelSize(available, map.width, density);
   const s = zoomed ? fit * 2 : fit;
-  const placed = markers.filter((m) => onMap(id, m)).map((m) => ({ ...m, ...map.project(m) }));
+  const placed = markers.flatMap((m) => {
+    const at = place(map, m);
+    return at ? [{ ...m, ...at }] : [];
+  });
   // You are drawn last, so nobody hides you.
   placed.sort((a, b) => Number(a.me ?? false) - Number(b.me ?? false) || a.y - b.y);
 
   const tags = stackTags(placed.map((m) => ({ x: m.x * s, y: m.y * s })));
 
-  const summary = `${id === 'region' ? 'Region' : 'Trail'} map. ${placed.length ? placed.map((m) => m.label).join(', ') : 'No riders'} shown.`;
+  const summary = `${map.id === 'region' ? 'Region' : 'Trail'} map. ${placed.length ? placed.map((m) => m.label).join(', ') : 'No riders'} shown.`;
 
   const drawing = (
     <View style={{ width: map.width * s, height: map.height * s }} accessible accessibilityRole="image" accessibilityLabel={summary}>
@@ -70,6 +84,7 @@ export function TrailMap({ id, markers, zoomed }: { id: MapId; markers: Marker[]
       ) : (
         <View style={styles.centered}>{drawing}</View>
       )}
+      <ErrorNote error={error && `The map picture didn't load. ${error}`} retry={() => setAttempt((n) => n + 1)} />
     </View>
   );
 }

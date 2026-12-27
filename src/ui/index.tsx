@@ -175,6 +175,56 @@ export function Choices<T extends string | number>({ label, value, options, onCh
   );
 }
 
+/** One choice out of a list that can grow long: closed, it shows only what's picked. It opens in place, so a pinned header stays in view. */
+export function Dropdown<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value)?.label ?? 'Pick one';
+  return (
+    <View style={styles.gap}>
+      <Txt kind="muted">{label}</Txt>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current}`}
+        aria-expanded={open}
+      >
+        <PixelBox solid shades={GRAY} sunk={open} padding={space(2)}>
+          <View style={styles.row}>
+            <Text style={[styles.choice, styles.fill]}>{current}</Text>
+            <View style={[styles.arrow, open && { transform: [{ scaleY: -1 }] }]}>
+              {[7, 5, 3, 1].map((w) => <View key={w} style={{ width: w * PX, height: PX, backgroundColor: color.offWhite }} />)}
+            </View>
+          </View>
+        </PixelBox>
+      </Pressable>
+      {open ? (
+        <PixelBox padding={0}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+            {options.map((o) => {
+              const on = o.value === value;
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={() => { onChange(o.value); setOpen(false); }}
+                  accessibilityRole="radio"
+                  aria-checked={on}
+                  accessibilityLabel={o.label}
+                  style={({ pressed }) => [styles.option, (on || pressed) && { backgroundColor: art.SHADES.purple[1] }]}
+                >
+                  <Text style={[styles.choice, styles.fill]}>{o.label}</Text>
+                  {on ? <Text style={[styles.tick, { color: color.offWhite }]}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </PixelBox>
+      ) : null}
+    </View>
+  );
+}
+
 export function Toggle({ label, hint, value, onChange, disabled }: {
   label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean;
 }) {
@@ -229,6 +279,8 @@ const styles = StyleSheet.create({
   swatch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   tick: { fontSize: 20, color: color.ink, fontWeight: '900' },
   choice: { fontFamily: font.pixel, fontSize: 16, color: color.offWhite, minHeight: 24, paddingHorizontal: space(1) },
+  arrow: { alignItems: 'center', paddingHorizontal: space(1) },
+  option: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space(2) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.ink, minHeight: 120 },

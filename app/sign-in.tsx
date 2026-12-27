@@ -81,9 +81,9 @@ export default function SignIn() {
             autoCapitalize="none" autoComplete="email" textContentType="emailAddress" autoCorrect={false} />
           {sent ? (
             <>
-              <Txt kind="muted">We emailed you a 6-digit code. Enter it here, or tap the link in the email.</Txt>
+              <Txt kind="muted">We emailed you a code. Enter it here.</Txt>
               <Input label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code"
-                textContentType="oneTimeCode" maxLength={6} />
+                textContentType="oneTimeCode" maxLength={8} />
               <Button label="Log in" busy={busy === 'verify'} disabled={code.length < 6}
                 onPress={() => run('verify', () => verifyCode(email.trim(), code))} />
             </>

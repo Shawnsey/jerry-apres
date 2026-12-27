@@ -1,4 +1,4 @@
-// Where the email link and the Google/Apple redirect land.
+// Where the Google/Apple redirect lands.
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';

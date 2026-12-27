@@ -1,16 +1,20 @@
-// Draws the badges as detailed pixel art and writes src/pixel/badges.json.
+// Draws the badges as detailed pixel art and writes the migration
+// that stores it in badges.art.
 //   node tools/make-badges.mjs
+// Once that migration is merged, point MIGRATION at a new file name so it applies again.
 // Each mountain has its own frame and bird: Blue Mountain a hexagon and a red-tailed
 // hawk (its ridge is a hawk migration route), Loon an octagon (like its Octagon
 // Lodge) and a loon. Badges for any mountain have a rounded square.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { Layer } from './pixel-layer.mjs';
 
 const require = createRequire(import.meta.url);
 const { SHADES, PALETTE: AVATAR, tones } = require('../avatar/avatar.js');
 
+const MIGRATION = '../supabase/migrations/20261226000002_badge_art.sql';
 const SIZE = 64;
 const MATERIALS = {
   magenta: SHADES.magenta, teal: SHADES.teal, purple: SHADES.purple, yellow: SHADES.yellow, blue: SHADES.blue,
@@ -21,8 +25,14 @@ const MATERIALS = {
   orange: ['#ffb066', '#ff8a3d', '#c9552a'],
   pine: ['#3fae7e', '#1f7a5c', '#12503f'],
   night: ['#5a55a8', '#38327a', '#241f55'],
+  // Season badges only.
+  red: ['#ff7a6b', '#e0364a', '#96203f'],
+  lime: ['#d4ff6a', '#86dc3a', '#3f9a3a'],
+  // Fur and antlers (tools/mountain-badges.mjs).
+  sand: ['#f7d9a4', '#dba965', '#9c6a3c'],
+  fur: ['#94705c', '#654539', '#3b282d'],
 };
-const LETTERS = 'abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const LETTERS = 'abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&()*+,-/:;<=>?@';
 const KEYS = {};
 const palette = { z: AVATAR.z };
 Object.entries(MATERIALS).forEach(([name, shades], i) => {
@@ -48,12 +58,25 @@ const FRAMES = {
   square: (x, y) => Math.max(x, y, (x + y) * 0.55),
   octagon: (x, y) => Math.max(x, y, (x + y) * 0.7071),
   hexagon: (x, y) => Math.max(x * 1.06, x * 0.42 + y),
+  // One per season (tools/seasons.mjs). `sy` is y with its sign, for frames that differ top and bottom.
+  circle: (x, y) => Math.hypot(x, y),
+  moon: (x, y) => Math.hypot(x, y) * (1.045 - 0.045 * Math.cos(12 * Math.atan2(y, x))),
+  shield: (x, y, sy) => Math.max(x * 1.08, y, sy > 0 ? x * 0.62 + sy * 0.98 : 0),
+  ticket: (x, y) => Math.max(x, y * 1.12, 64 - Math.hypot(32 - x, y * 1.4) * 5.2, 64 - Math.hypot(33 - x, 29 - y) * 5),
+  gem: (x, y, sy) => Math.max(x, y, sy < 0 ? (x + y) * 0.72 : x * 0.72 + sy * 0.86),
+  // One per mountain (tools/mountain-badges.mjs).
+  humps: (x, y, sy) => Math.max(x, y + (sy < 0 ? (x < 16 ? 9 : 11) * ((x - 16) / 16) ** 2 : 0), sy > 0 ? (x + y) * 0.6 : 0), // a camel's back
+  keystone: (x, y, sy) => Math.max(y, sy < -14 ? x : x * 1.1 + (sy + 14) * 0.16), // Pennsylvania's sign
+  arch: (x, y, sy) => (sy < 0 ? Math.hypot(x, y) : Math.max(x, y, (x + y) * 0.58)),
+  pentagon: (x, y, sy) => Math.max(sy, x * 0.72 - sy * 0.82 + 5.5, x * 0.98 + sy * 0.25),
+  claw: (x, y, sy) => Math.hypot(x, y) * (1.09 - 0.09 * Math.abs(1 - 2 * ((((Math.atan2(x, sy) / Math.PI) * 5) % 1 + 1) % 1))), // a burst
+  plaque: (x, y) => Math.max(x, y, Math.min(x, y) + 8), // a trail sign with cut corners
 };
 
 /** A framed scene: sky bands from top to bottom, then layers from back to front. */
 function badge(frame, mat, sky, ...layers) {
   const canvas = Array.from({ length: SIZE }, () => Array(SIZE).fill('.'));
-  const dist = (x, y) => FRAMES[frame](Math.abs(x - 31.5), Math.abs(y - 31.5));
+  const dist = (x, y) => FRAMES[frame](Math.abs(x - 31.5), Math.abs(y - 31.5), y - 31.5);
   const each = (fn) => canvas.forEach((row, y) => row.forEach((_, x) => fn(x, y, dist(x, y))));
   each((x, y, d) => {
     if (d > 27) return;
@@ -309,5 +332,20 @@ const art = {
   'loon-apres': badge('octagon', 'teal', [['stone', 4]], ...hearth(), table, mug(32, 27), loonHead(layer(), 18, 28, -1, 53).finish()),
 };
 
-writeFileSync(new URL('../src/pixel/badges.json', import.meta.url), JSON.stringify({ palette, locked, art }, null, 1) + '\n');
-console.log('wrote', Object.keys(art).join(', '));
+// Each badge carries its own colors, so new art can use new ones without an app build.
+const used = (colors, rows) => Object.fromEntries(Object.entries(colors).filter(([k]) => rows.some((r) => r.includes(k))));
+/** The badges.art column for one badge. */
+export const toArt = (rows) => ({ rows, palette: used(palette, rows), locked: used(locked, rows) });
+export { badge, cable, DAWN, DAY, DUSK, flat, hawk, hawkHead, layer, loonHead, mug, peak, pine, ridge, snowfield };
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const stored = Object.fromEntries(Object.entries(art).map(([sprite, rows]) => [sprite, toArt(rows)]));
+  writeFileSync(new URL('../demo/badges.json', import.meta.url), `${JSON.stringify(stored)}\n`); // the browser demo has no database
+  const values = Object.entries(stored).map(([sprite, badge]) => `('${sprite}', '${JSON.stringify(badge)}'::jsonb)`);
+  writeFileSync(new URL(MIGRATION, import.meta.url), `-- Generated by tools/make-badges.mjs.
+update public.badges b set art = v.art from (values
+${values.join(',\n')}
+) as v(sprite, art) where b.sprite = v.sprite;
+`);
+  console.log('wrote', Object.keys(art).join(', '));
+}

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { myTrades } from '../../src/lib/gear';
 import { friends, type Friend } from '../../src/lib/riders';
 import { useSession } from '../../src/lib/session';
 import { supabase } from '../../src/lib/supabase';
@@ -19,7 +20,8 @@ export default function Friends() {
   const [found, setFound] = useState<Found | 'none' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const { data, error, loading, reload } = useLoad(friends, [me]);
+  const { data: loaded, error, loading, reload } = useLoad(() => Promise.all([friends(), myTrades()]), [me]);
+  const [data, trades] = loaded ?? [];
 
   const run = async (name: string, job: () => Promise<unknown>) => {
     setBusy(name);
@@ -44,6 +46,9 @@ export default function Friends() {
       .or(`and(requester_id.eq.${me},addressee_id.eq.${other}),and(requester_id.eq.${other},addressee_id.eq.${me})`).select());
   const accept = (other: string) =>
     must(supabase.from('friendships').update({ status: 'accepted' }).eq('requester_id', other).eq('addressee_id', me).select());
+  // Kept as a hidden row, so they can't ask again and again.
+  const ignore = (other: string) =>
+    must(supabase.from('friendships').update({ status: 'ignored' }).eq('requester_id', other).eq('addressee_id', me).select());
   const request = (other: string) =>
     must(supabase.from('friendships').insert({ requester_id: me, addressee_id: other }).select());
 
@@ -95,14 +100,15 @@ export default function Friends() {
         <>
           <Button label="Accept" busy={busy === f.other_id} onPress={() => run(f.other_id, () => accept(f.other_id))} />
           <View style={styles.buttons}>
-            <Button style={styles.fill} label="Ignore" kind="quiet" onPress={() => run(f.other_id, () => unlink(f.other_id))} />
+            <Button style={styles.fill} label="Ignore" kind="quiet" onPress={() => run(f.other_id, () => ignore(f.other_id))} />
             <Button style={styles.fill} label="Block" kind="danger" onPress={() => run(f.other_id, async () => supabase.rpc('block_rider', { p_id: f.other_id }).throwOnError())} />
           </View>
         </>
       )))}
 
       {accepted.length ? <Txt kind="heading">Your crew</Txt> : null}
-      {accepted.map((f) => card(f, null, true))}
+      {accepted.map((f) => card(f, trades?.some((t) => t.from_id === f.other_id)
+        ? <Button label="See their trade offer" kind="secondary" onPress={() => router.push(`/trade/${f.other_id}`)} /> : null, true))}
 
       {outgoing.length ? <Txt kind="heading">Sent</Txt> : null}
       {outgoing.map((f) => card(f, <Button label="Cancel request" kind="quiet" busy={busy === f.other_id} onPress={() => run(f.other_id, () => unlink(f.other_id))} />))}

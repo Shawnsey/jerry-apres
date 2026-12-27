@@ -27,10 +27,16 @@ port = 54323
 enabled = true
 port = 54324
 
+# Trail map pictures. Anyone may read them; with no storage policies, no app can write.
+[storage.buckets.maps]
+public = true
+allowed_mime_types = ["image/png"]
+objects_path = "./maps"
+
 [auth]
 enabled = true
 site_url = "jerryapres://auth-callback"
-additional_redirect_urls = ["jerryapres://auth-callback", "exp+jerry-apres://auth-callback"]
+additional_redirect_urls = ["jerryapres://auth-callback"]
 enable_signup = true
 enable_anonymous_sign_ins = false
 
@@ -41,11 +47,27 @@ email_sent = 30
 enabled = true
 # Never turn this off: a password signup would then own an email it never proved.
 enable_confirmations = true
-otp_length = 6
-otp_expiry = 3600
+otp_length = 8
+otp_expiry = 900
 
-# The default emails carry only a link; these add the 6-digit code from ADR-0001.
+# The default emails carry only a link; these carry only the code (ADR-0001).
 [auth.email.template.magic_link]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.recovery]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.email_change]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.invite]
+subject = "Your Jerry Après code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.reauthentication]
 subject = "Your Jerry Après code"
 content_path = "./supabase/templates/code.html"
 
