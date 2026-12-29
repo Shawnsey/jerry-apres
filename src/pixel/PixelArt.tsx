@@ -4,7 +4,7 @@ import { PixelRatio, View } from 'react-native';
 
 import { pixelSize, runs } from './art';
 
-export type ArtLayer = { rows: string[]; x?: number; y?: number; dy?: number; palette?: Record<string, string> };
+export type ArtLayer = { rows: string[]; x?: number; y?: number; dx?: number; dy?: number; palette?: Record<string, string> };
 
 /** One path per color for a layer, in art pixels; the parent scales the whole drawing. */
 export function Sprite({ rows, palette, x = 0, y = 0 }: { rows: string[]; palette: Record<string, string>; x?: number; y?: number }) {
@@ -30,17 +30,19 @@ type Props = {
   height: number;
   /** Target size on screen; the art snaps down to a whole multiple. */
   size: number;
+  /** Art pixels of room around the drawing for layers that move; takes no space in the layout. */
+  bleed?: number;
   label: string;
 };
 
-export function PixelArt({ layers, palette, width, height, size, label }: Props) {
+export function PixelArt({ layers, palette, width, height, size, bleed = 0, label }: Props) {
   const s = pixelSize(size, Math.max(width, height), PixelRatio.get());
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label}>
-      <Canvas style={{ width: width * s, height: height * s }}>
-        <Group transform={[{ scale: s }]}>
+      <Canvas style={{ width: (width + 2 * bleed) * s, height: (height + 2 * bleed) * s, margin: -bleed * s }}>
+        <Group transform={[{ scale: s }, { translateX: bleed }, { translateY: bleed }]}>
           {layers.map((l, i) => (
-            <Sprite key={i} rows={l.rows} palette={l.palette ? { ...palette, ...l.palette } : palette} x={l.x} y={(l.y ?? 0) + (l.dy ?? 0)} />
+            <Sprite key={i} rows={l.rows} palette={l.palette ? { ...palette, ...l.palette } : palette} x={(l.x ?? 0) + (l.dx ?? 0)} y={(l.y ?? 0) + (l.dy ?? 0)} />
           ))}
         </Group>
       </Canvas>

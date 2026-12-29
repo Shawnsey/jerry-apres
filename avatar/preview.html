@@ -2,34 +2,42 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Idle avatar preview</title>
+<title>Avatar animations preview</title>
 <meta name="viewport" content="width=device-width">
-<meta name="claude:search" content="A 16-bit pixel-art snowboarder avatar playing its idle animation. The rider wears a magenta helmet and teal goggles and holds a yellow snowboard at his side while nodding his head. Retro game sprite with bold outlines and shading, shown on a dark checkered floor.">
+<meta name="claude:search" content="A 16-bit pixel-art snowboarder avatar playing its animations. The rider wears a magenta helmet and teal goggles and holds a yellow snowboard at the rider's side and nods, hops, grooves, looks around, taps the board or shivers. Retro game sprite with bold outlines and shading, shown on a dark checkered floor.">
 <link rel="stylesheet" href="../brand/fonts.css">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1e1a2b repeating-conic-gradient(#262136 0 25%, #1e1a2b 0 50%) 0 0 / 64px 64px; font: 700 16px var(--font-pixel); color: #c9c3d9; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-wrap: wrap; place-content: center; gap: 16px; background: #1e1a2b repeating-conic-gradient(#262136 0 25%, #1e1a2b 0 50%) 0 0 / 64px 64px; font: 700 16px var(--font-pixel); color: #c9c3d9; }
   canvas { image-rendering: pixelated; }
   figure { margin: 0; text-align: center; }
 </style>
 </head>
 <body>
 <figure>
-  <canvas id="avatar" role="img" aria-label="Pixel-art snowboarder in a magenta helmet and teal goggles, holding a board, nodding"></canvas>
-  <figcaption>Idle: 2px head nod, 4 frames at 6 fps</figcaption>
+  <canvas role="img" aria-label="Pixel-art snowboarder in a magenta helmet and teal goggles, holding a board"></canvas>
+  <figcaption></figcaption>
 </figure>
 <script src="../brand/colors.js"></script>
 <script src="avatar.js"></script>
 <script>
-  const SCALE = 4;
-  const canvas = document.getElementById('avatar');
-  canvas.width = Avatar.W * SCALE;
-  canvas.height = Avatar.H * SCALE;
-  const ctx = canvas.getContext('2d');
-  let frame = 0;
-  setInterval(() => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    Avatar.drawAvatar(ctx, frame++, SCALE);
-  }, 1000 / Avatar.IDLE.fps);
+  const SCALE = 3, ROOM = Avatar.REACH * SCALE;
+  const first = document.querySelector('figure');
+  for (const [name, { fps, frames }] of Object.entries(Avatar.MOVES)) {
+    const figure = first.cloneNode(true);
+    document.body.append(figure);
+    figure.lastElementChild.textContent = `${name}: ${frames.length} frames at ${fps} fps`;
+    const canvas = figure.firstElementChild;
+    canvas.width = Avatar.W * SCALE + 2 * ROOM;
+    canvas.height = Avatar.H * SCALE + 2 * ROOM;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(ROOM, ROOM);
+    let frame = 0;
+    setInterval(() => {
+      ctx.clearRect(-ROOM, -ROOM, canvas.width, canvas.height);
+      Avatar.drawAvatar(ctx, frame++, SCALE, undefined, undefined, undefined, name);
+    }, 1000 / fps);
+  }
+  first.remove();
 </script>
 </body>
 </html>

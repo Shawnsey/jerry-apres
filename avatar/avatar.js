@@ -1,5 +1,5 @@
 // Layered 16-bit snowboarder avatar. Each layer is a pixel map drawn at (x, y);
-// the idle animation only moves layers, so swapping a layer's colors or rows
+// animations only move layers, so swapping a layer's colors or rows
 // (helmet, jacket, board...) animates for free.
 (function (root) {
   const W = 96, H = 123;
@@ -589,28 +589,54 @@
     });
   }
 
-  // Idle: head nods down 2px and back, one offset per frame.
-  const IDLE = { fps: 6, frames: [0, 1, 2, 1].map((dy) => ({ face: dy, helmet: dy, goggles: dy })) };
+  // Animations: each frame is how far layers move, { layer: [dx, dy] }, and a
+  // missing layer stays put. Frame 0 is always the standing pose, shown when motion is off.
+  const HEAD = ['face', 'helmet', 'goggles'];
+  const UPPER = [...HEAD, 'neck', 'jacket', 'mittens', 'poles', 'back'];
+  const BODY = [...UPPER, 'pants', 'boots', 'board', 'skis'];
+  const REACH = 8; // the furthest any layer moves, so a canvas needs this much room around the art
+  const move = (names, dx, dy) => Object.fromEntries(names.map((name) => [name, [dx, dy]]));
+  const hold = (count, frame = {}) => Array(count).fill(frame);
+  // Knees bend: the pants sink into the boots and the jacket sinks over the pants.
+  const dip = (dy, dx = 0) => ({ ...move(UPPER, dx, dy), pants: [0, Math.floor(dy / 2)] });
+  const look = (side) => ({ helmet: [side, 0], face: [2 * side, 0], goggles: [3 * side, 0] });
+  const tap = move(['board', 'skis'], 0, -3);
 
-  function drawAvatar(ctx, frameIndex, scale, look, riderType, gear) {
-    const frame = IDLE.frames[frameIndex % IDLE.frames.length];
+  const MOVES = {
+    nod: { fps: 6, frames: [0, 1, 2, 1].map((dy) => move(HEAD, 0, dy)) },
+    hop: { fps: 12, frames: [...hold(12), dip(2), ...hold(2, dip(3)), ...[-4, -7, -8, -8, -7, -4].map((dy) => move(BODY, 0, dy)), dip(3), dip(2)] },
+    groove: { fps: 8, frames: [{}, dip(2, -1), dip(3, -2), dip(1, -1), {}, dip(2, 1), dip(3, 2), dip(1, 1)] },
+    look: { fps: 8, frames: [...hold(8), ...hold(8, look(-1)), ...hold(3), ...hold(8, look(1))] },
+    tap: { fps: 10, frames: [...hold(10), tap, tap, {}, {}, tap, tap, {}, {}, tap, tap] },
+    shiver: { fps: 14, frames: [...hold(18), ...Array.from({ length: 12 }, (_, i) => move(UPPER, i % 2 ? 1 : -1, 1))] },
+  };
+
+  // Any animation but the last one shown, so every visit looks new.
+  function randomMove(last) {
+    const names = Object.keys(MOVES).filter((name) => name !== last);
+    return names[Math.floor(Math.random() * names.length)];
+  }
+
+  function drawAvatar(ctx, frameIndex, scale, look, riderType, gear, moveName = 'nod') {
+    const { frames } = MOVES[moveName];
+    const frame = frames[frameIndex % frames.length];
     const palette = paletteFor(look);
     for (const layer of layersFor(look, riderType, gear)) {
-      const dy = frame[layer.name] || 0;
+      const [dx, dy] = frame[layer.name] || [0, 0];
       const colors = { ...palette, ...layer.palette };
       layer.rows.forEach((row, ry) => {
         for (let rx = 0; rx < row.length; rx++) {
           const color = colors[row[rx]];
           if (!color) continue;
           ctx.fillStyle = color;
-          ctx.fillRect((layer.x + rx) * scale, (layer.y + ry + dy) * scale, scale, scale);
+          ctx.fillRect((layer.x + rx + dx) * scale, (layer.y + ry + dy) * scale, scale, scale);
         }
       });
     }
   }
 
-  const api = { W, H, KEYS, PALETTE, LAYERS, ORDER, IDLE, SHADES, SKINS, DEFAULT_LOOK, SLOTS,
-    normalizeLook, gearOf, tones, paletteFor, orderFor, layersFor, drawAvatar };
+  const api = { W, H, KEYS, PALETTE, LAYERS, ORDER, MOVES, REACH, SHADES, SKINS, DEFAULT_LOOK, SLOTS,
+    normalizeLook, gearOf, tones, paletteFor, orderFor, layersFor, randomMove, drawAvatar };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Avatar = api;
 })(this);
